@@ -1,0 +1,1060 @@
+'use client'
+
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react'
+import { ChevronLeft, ChevronRight, Minus, Plus, Settings2, X } from 'lucide-react'
+import { Button } from '@/components/ui/Button'
+import { Tabs } from '@/components/ui/Tabs'
+import { HOUSE_EDGE } from '@/lib/constants'
+import { CURRENCIES, DECIMALS, fromMinor, toMinor } from '@/lib/currencies'
+import { useSession } from '@/store/session'
+import { toast } from '@/store/toast'
+import { cn, formatMultiplier } from '@/lib/utils'
+
+/*
+ * Crash bet panel — Manual + a real autobet state machine.
+ *
+ * Money rule: every amount is carried as a bigint in minor units (8dp, see
+ * lib/currencies) and only ever turned into a string at the edges. No float
+ * arithmetic touches a stake, a payout or the session P/L, so a long martingale
+ * run cannot drift. Multipliers are floats (they come off the wire that way) but
+ * are folded in as integer basis points.
+ */
+
+type Phase = 'betting' | 'running' | 'crashed'
+type Mode = 'manual' | 'auto'
+type ProgressionMode = 'reset' | 'increase'
+
+export interface CrashBetRequest {
+  stake: string
+  autoCashout: number | null
+}
+
+interface Props {
+  phase: Phase
+  /**
+   * Manual or Auto. Owned by the parent because the tab that switches it lives
+   * in one bar with the Trenball switch, the way BC.Game lays the board out.
+   */
+  mode: Mode
+  multiplier: number
+  hasBet: boolean
+  myBet: { wager: string; autoCashout: number | null; cashedOutAt: number | null } | null
+  busy: boolean
+  lastOutcome: { won: boolean; multiplier: number } | null
+  /**
+   * A manual bet committed while the round was in play, waiting for the next
+   * betting window — BC.Game's "Bet (Next Round)". The parent owns the queue
+   * (nothing is staked until the window opens); this panel only shows it and
+   * offers the cancel.
+   */
+  queued?: boolean
+  onCancelQueue?: () => void
+  onBet: (req: CrashBetRequest) => Promise<boolean>
+  onCashout: () => Promise<void>
+}
+
+const MIN_CASHOUT = 1.01
+const MAX_CASHOUT = 1_000_000
+const CASHOUT_STEP = 0.1
+const AMOUNT_CHIPS = ['1', '10', '100', '1000']
+const AMOUNT_CHIP_LABELS = ['1', '10', '100', '1.0k']
+const CASHOUT_CHIPS = ['1.01', '2', '10', '100']
+/** A manual bet above this share of the balance asks for a second click. */
+const LARGE_BET_DIVISOR = 4n
+
+const PROGRESSION_TABS: { value: ProgressionMode; label: string }[] = [
+  { value: 'reset', label: 'Reset' },
+  { value: 'increase', label: 'Increase by' },
+]
+
+/* ------------------------------------------------------------------ parsing */
+
+/** Digits and at most one dot — keeps the raw string, never a float. */
+function sanitiseDecimal(raw: string): string {
+  const cleaned = raw.replace(/[^0-9.]/g, '')
+  const dot = cleaned.indexOf('.')
+  if (dot === -1) return cleaned
+  return cleaned.slice(0, dot + 1) + cleaned.slice(dot + 1).replace(/\./g, '')
+}
+
+function sanitiseInteger(raw: string): string {
+  return raw.replace(/[^0-9]/g, '')
+}
+
+/** Decimal string → minor units. Returns null for anything unusable. */
+function parseMinor(text: string): bigint | null {
+  const trimmed = text.trim()
+  if (trimmed === '' || trimmed === '.') return null
+  try {
+    const value = toMinor(trimmed)
+    return value < 0n ? null : value
+  } catch {
+    return null
+  }
+}
+
+/** Percentage entry → a finite, sane number. Never NaN, never Infinity. */
+function parsePercent(text: string): number {
+  const value = Number(text)
+  if (!Number.isFinite(value) || value < 0) return 0
+  return Math.min(value, 10_000)
+}
+
+function parseCount(text: string): number {
+  const value = Number(text)
+  if (!Number.isFinite(value) || value < 0) return 0
+  return Math.min(Math.floor(value), 1_000_000)
+}
+
+function clampMultiplier(value: number): number {
+  if (!Number.isFinite(value) || value < 1) return 1
+  return Math.min(value, MAX_CASHOUT)
+}
+
+/** Auto cash-out entry → a usable target, or null for "cash out by hand". */
+function parseCashout(text: string): number | null {
+  const trimmed = text.trim()
+  if (trimmed === '' || trimmed === '.') return null
+  const value = Number(trimmed)
+  if (!Number.isFinite(value) || value < MIN_CASHOUT) return null
+  return Math.min(value, MAX_CASHOUT)
+}
+
+/* -------------------------------------------------------------- minor units */
+
+function floorToStep(amount: bigint, step: bigint): bigint {
+  if (step <= 0n) return amount
+  return amount - (amount % step)
+}
+
+/** Snap a stake to what the currency can actually display, floor at one step. */
+function clampStake(amount: bigint, step: bigint): bigint {
+  const snapped = floorToStep(amount < 0n ? 0n : amount, step)
+  return snapped < step ? step : snapped
+}
+
+/** stake × multiplier, as integer basis points — no float multiplication. */
+function payoutOf(stake: bigint, multiplier: number): bigint {
+  const basis = BigInt(Math.round(clampMultiplier(multiplier) * 100))
+  return (stake * basis) / 100n
+}
+
+/** stake grown by `percent`, e.g. 100% doubles it. */
+function growStake(stake: bigint, percent: number, step: bigint): bigint {
+  const safe = Number.isFinite(percent) ? Math.min(Math.max(percent, 0), 10_000) : 0
+  const basis = BigInt(Math.round((100 + safe) * 100))
+  return clampStake((stake * basis) / 10_000n, step)
+}
+
+function formatChance(value: number): string {
+  if (!Number.isFinite(value)) return '0'
+  if (value >= 1) return value.toFixed(2)
+  return value.toPrecision(2)
+}
+
+/* ---------------------------------------------------------- autobet machine */
+
+interface Progression {
+  mode: ProgressionMode
+  percent: number
+}
+
+interface AutoEngine {
+  running: boolean
+  /** false = run until stopped. */
+  limited: boolean
+  /** Bets still to be placed. */
+  remaining: number
+  /** Stake to reset to, snapshotted when autobet started. */
+  base: bigint
+  /** Stake for the next bet. */
+  stake: bigint
+  /** Stake actually wagered on the round we are waiting to settle. */
+  pendingStake: bigint
+  /** True between placing a bet and settling it. */
+  pending: boolean
+  profit: bigint
+  step: bigint
+  autoCashout: number | null
+  onWin: Progression
+  onLoss: Progression
+  stopProfit: bigint | null
+  stopLoss: bigint | null
+}
+
+interface AutoView {
+  running: boolean
+  limited: boolean
+  remaining: number
+  profit: bigint
+  nextStake: bigint
+}
+
+function idleEngine(): AutoEngine {
+  return {
+    running: false,
+    limited: false,
+    remaining: 0,
+    base: 0n,
+    stake: 0n,
+    pendingStake: 0n,
+    pending: false,
+    profit: 0n,
+    step: 1n,
+    autoCashout: null,
+    onWin: { mode: 'reset', percent: 0 },
+    onLoss: { mode: 'reset', percent: 0 },
+    stopProfit: null,
+    stopLoss: null,
+  }
+}
+
+/* ------------------------------------------------------------------ compone */
+
+export function CrashControls({
+  phase,
+  mode,
+  multiplier,
+  hasBet,
+  myBet,
+  busy,
+  lastOutcome,
+  queued = false,
+  onCancelQueue,
+  onBet,
+  onCashout,
+}: Props): ReactElement {
+  const user = useSession((s) => s.user)
+  const balances = useSession((s) => s.balances)
+  const currency = useSession((s) => s.currency)
+  const openAuth = useSession((s) => s.openAuth)
+
+  const config = useMemo(
+    () => CURRENCIES.find((c) => c.code === currency) ?? CURRENCIES[0],
+    [currency],
+  )
+  /** Smallest amount this currency can show — the stake quantum. */
+  const step = useMemo(
+    () => 10n ** BigInt(DECIMALS - config.displayDecimals),
+    [config.displayDecimals],
+  )
+  /** A friendly ± increment for the amount stepper, scaled to the coin. */
+  const amountStep = useMemo(() => {
+    if (config.displayDecimals >= 6) return toMinor('0.001')
+    if (config.displayDecimals >= 4) return toMinor('0.01')
+    return toMinor('1')
+  }, [config.displayDecimals])
+
+  const [stakeText, setStakeText] = useState('1')
+  const [cashoutText, setCashoutText] = useState('2.00')
+
+  // Autobet configuration.
+  const [betCount, setBetCount] = useState('0')
+  const [onWinMode, setOnWinMode] = useState<ProgressionMode>('reset')
+  const [onWinPercent, setOnWinPercent] = useState('50')
+  const [onLossMode, setOnLossMode] = useState<ProgressionMode>('reset')
+  const [onLossPercent, setOnLossPercent] = useState('100')
+  const [stopProfitText, setStopProfitText] = useState('')
+  const [stopLossText, setStopLossText] = useState('')
+
+  // Settings row.
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [confirmLarge, setConfirmLarge] = useState(true)
+  const [showProfit, setShowProfit] = useState(true)
+  const [armed, setArmed] = useState(false)
+
+  const [auto, setAuto] = useState<AutoView>({
+    running: false,
+    limited: false,
+    remaining: 0,
+    profit: 0n,
+    nextStake: 0n,
+  })
+
+  const engine = useRef<AutoEngine>(idleEngine())
+  const prevPhase = useRef<Phase | null>(null)
+  /** True once autobet has placed (or tried to place) in this betting window. */
+  const actedThisRound = useRef(false)
+  /** The outcome object we have already folded in, so we never count it twice. */
+  const settledOutcome = useRef<Props['lastOutcome']>(null)
+
+  const balanceMinor = useMemo(() => parseMinor(balances[currency] ?? '0') ?? 0n, [balances, currency])
+  const stakeMinor = parseMinor(stakeText)
+  const cashout = parseCashout(cashoutText)
+  const overBalance = stakeMinor !== null && stakeMinor > balanceMinor
+  const chance = cashout === null ? null : ((1 - HOUSE_EDGE) * 100) / cashout
+
+  const holding = hasBet && myBet !== null && myBet.cashedOutAt === null
+  const canPlace = phase === 'betting' && !hasBet
+  /** Mid-round, with no bet down: the stake can still be committed to the next one. */
+  const canQueue = phase !== 'betting' && !hasBet && !queued
+  const canCashout = phase === 'running' && holding
+
+  /*
+   * Latest props, mirrored into a ref so the transition effects can stay honest
+   * about their dependencies (`phase` only) without ever reading stale values.
+   * Declared before those effects so it always syncs first on a commit.
+   */
+  const latest = useRef({ hasBet, currency: config.code, onBet, lastOutcome, step })
+  useEffect(() => {
+    latest.current = { hasBet, currency: config.code, onBet, lastOutcome, step }
+  })
+
+  const publish = useCallback(() => {
+    const e = engine.current
+    setAuto({
+      running: e.running,
+      limited: e.limited,
+      remaining: e.remaining,
+      profit: e.profit,
+      nextStake: e.stake,
+    })
+  }, [])
+
+  const stopAuto = useCallback(
+    (message?: string, tone: 'info' | 'error' = 'info') => {
+      const e = engine.current
+      if (!e.running) return
+      e.running = false
+      e.pending = false
+      publish()
+      if (!message) return
+      if (tone === 'error') toast.error(message)
+      else toast.info(message)
+    },
+    [publish],
+  )
+
+  /** Fold one resolved round into the session: P/L, next stake, limits. */
+  const settleRound = useCallback(
+    (outcome: { won: boolean; multiplier: number }) => {
+      const e = engine.current
+      if (!e.running || !e.pending) return
+      e.pending = false
+      settledOutcome.current = outcome
+
+      const staked = e.pendingStake
+      const delta = outcome.won ? payoutOf(staked, outcome.multiplier) - staked : -staked
+      e.profit += delta
+
+      const rule = outcome.won ? e.onWin : e.onLoss
+      e.stake =
+        rule.mode === 'reset' ? clampStake(e.base, e.step) : growStake(staked, rule.percent, e.step)
+
+      if (e.stopProfit !== null && e.profit >= e.stopProfit) {
+        publish()
+        stopAuto('Autobet stopped — profit target reached.')
+        return
+      }
+      if (e.stopLoss !== null && -e.profit >= e.stopLoss) {
+        publish()
+        stopAuto('Autobet stopped — loss limit reached.')
+        return
+      }
+      if (e.limited && e.remaining <= 0) {
+        publish()
+        stopAuto('Autobet finished.')
+        return
+      }
+      publish()
+    },
+    [publish, stopAuto],
+  )
+
+  /** Place exactly one autobet for the current betting window. */
+  const placeAutoBet = useCallback(async () => {
+    const e = engine.current
+    if (!e.running || e.pending || actedThisRound.current) return
+    if (latest.current.hasBet) return // a manual bet already owns this round
+    if (e.limited && e.remaining <= 0) {
+      stopAuto('Autobet finished.')
+      return
+    }
+    // Claimed synchronously: an await below must not let a second call through.
+    actedThisRound.current = true
+
+    const stake = clampStake(e.stake, e.step)
+    e.stake = stake
+    const ok = await latest.current.onBet({
+      stake: fromMinor(stake, latest.current.currency),
+      autoCashout: e.autoCashout,
+    })
+    // A Stop→Start during the round-trip installs a *new* engine object; the
+    // identity check keeps this reply from landing on the wrong session.
+    if (engine.current !== e || !e.running) return
+    if (!ok) {
+      stopAuto('Autobet stopped — the bet could not be placed.', 'error')
+      return
+    }
+    e.pending = true
+    e.pendingStake = stake
+    if (e.limited) e.remaining = Math.max(0, e.remaining - 1)
+    publish()
+  }, [publish, stopAuto])
+
+  /*
+   * Settle as soon as the parent reports an outcome. The betting-transition
+   * effect below is the backstop if that never lands.
+   */
+  useEffect(() => {
+    if (!lastOutcome || lastOutcome === settledOutcome.current) return
+    const e = engine.current
+    if (!e.running || !e.pending) return
+    settleRound(lastOutcome)
+  }, [lastOutcome, settleRound])
+
+  /*
+   * The one place autobet fires: the TRANSITION into a betting window. Betting
+   * lasts seconds and this component re-renders on every multiplier tick, so
+   * anything keyed off `phase === 'betting'` alone would bet on every frame.
+   */
+  useEffect(() => {
+    const previous = prevPhase.current
+    prevPhase.current = phase
+    if (previous === phase) return
+    if (phase !== 'betting') return
+
+    actedThisRound.current = false
+    const e = engine.current
+    if (!e.running) return
+
+    if (e.pending) {
+      const outcome = latest.current.lastOutcome
+      if (outcome && outcome !== settledOutcome.current) {
+        settleRound(outcome)
+      } else {
+        // We wagered but nothing came back to settle against — refuse to guess.
+        stopAuto('Autobet stopped — the last round could not be settled.', 'error')
+      }
+      if (!engine.current.running) return
+    }
+
+    void placeAutoBet()
+  }, [phase, placeAutoBet, settleRound, stopAuto])
+
+  // A fresh round, or a different amount, re-arms the large-bet confirmation.
+  useEffect(() => {
+    setArmed(false)
+  }, [phase, stakeText])
+
+  // Switching currency invalidates a running session's minor-unit maths.
+  useEffect(() => {
+    stopAuto('Autobet stopped — currency changed.')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [config.code])
+
+  /* --------------------------------------------------------------- actions */
+
+  function adjustStake(fn: (value: bigint) => bigint) {
+    const current = stakeMinor ?? 0n
+    const next = fn(current)
+    setStakeText(fromMinor(next < 0n ? 0n : next, config.code))
+  }
+
+  function adjustCashout(delta: number) {
+    const current = cashout ?? MIN_CASHOUT
+    const next = Math.min(MAX_CASHOUT, Math.max(MIN_CASHOUT, current + delta))
+    setCashoutText(next.toFixed(2))
+  }
+
+  async function handleManualBet() {
+    if (stakeMinor === null || stakeMinor < step) {
+      toast.error('Enter a bet amount')
+      return
+    }
+    if (stakeMinor > balanceMinor) {
+      toast.error(`Not enough ${config.code}`)
+      return
+    }
+    if (confirmLarge && balanceMinor > 0n && stakeMinor * LARGE_BET_DIVISOR > balanceMinor && !armed) {
+      setArmed(true)
+      toast.info('Large bet — press again to confirm')
+      return
+    }
+    setArmed(false)
+    await onBet({ stake: fromMinor(clampStake(stakeMinor, step), config.code), autoCashout: cashout })
+  }
+
+  function startAuto() {
+    if (stakeMinor === null || stakeMinor < step) {
+      toast.error('Enter a base bet amount')
+      return
+    }
+    if (stakeMinor > balanceMinor) {
+      toast.error(`Not enough ${config.code}`)
+      return
+    }
+    const base = clampStake(stakeMinor, step)
+    const count = parseCount(betCount)
+
+    engine.current = {
+      running: true,
+      limited: count > 0,
+      remaining: count,
+      base,
+      stake: base,
+      pendingStake: 0n,
+      pending: false,
+      profit: 0n,
+      step,
+      autoCashout: cashout,
+      onWin: { mode: onWinMode, percent: parsePercent(onWinPercent) },
+      onLoss: { mode: onLossMode, percent: parsePercent(onLossPercent) },
+      stopProfit: parseMinor(stopProfitText),
+      stopLoss: parseMinor(stopLossText),
+    }
+    // Never settle against an outcome that predates this session.
+    settledOutcome.current = lastOutcome
+    publish()
+
+    // Jump straight in if we are already inside a betting window.
+    if (phase === 'betting') void placeAutoBet()
+  }
+
+  /* ---------------------------------------------------------------- render */
+
+  const livePayout =
+    holding && myBet !== null
+      ? fromMinor(payoutOf(parseMinor(myBet.wager) ?? 0n, multiplier), config.code)
+      : null
+
+  const profitOnWin =
+    stakeMinor !== null && cashout !== null
+      ? fromMinor(payoutOf(stakeMinor, cashout) - stakeMinor, config.code)
+      : null
+
+  const manualLabel = queued
+    ? 'Cancel queued bet'
+    : canPlace
+      ? 'Bet'
+      : !hasBet
+        ? 'Bet (Next Round)'
+        : myBet?.cashedOutAt != null
+          ? 'Cashed out'
+          : phase === 'betting'
+            ? 'Bet placed'
+            : 'Riding this round'
+
+  const primary: ReactNode = !user ? (
+    <Button size="xl" className="w-full" onClick={() => openAuth('login')}>
+      Sign in to play
+    </Button>
+  ) : canCashout ? (
+    <Button size="xl" variant="gold" className="w-full" loading={busy} onClick={() => void onCashout()}>
+      Cash out {formatMultiplier(multiplier)}
+    </Button>
+  ) : mode === 'auto' ? (
+    <Button
+      size="xl"
+      variant={auto.running ? 'danger' : 'primary'}
+      className="w-full"
+      onClick={() => (auto.running ? stopAuto('Autobet stopped.') : startAuto())}
+      disabled={!auto.running && (overBalance || stakeMinor === null)}
+    >
+      {auto.running ? 'Stop autobet' : 'Start autobet'}
+    </Button>
+  ) : queued ? (
+    <Button size="xl" variant="secondary" className="w-full" onClick={() => onCancelQueue?.()}>
+      {manualLabel}
+    </Button>
+  ) : (
+    <Button
+      size="xl"
+      className="w-full"
+      loading={busy}
+      disabled={(!canPlace && !canQueue) || overBalance || stakeMinor === null}
+      onClick={() => void handleManualBet()}
+    >
+      {armed ? 'Press again to confirm' : manualLabel}
+    </Button>
+  )
+
+  return (
+    <div className="flex w-full flex-col">
+      {/*
+        The bar runs the full width under the chart, as on BC.Game: one centred
+        action, then amount and auto cash out side by side. Nothing a player
+        needs mid-round is more than a glance from the curve.
+      */}
+      <div className="flex flex-col items-center gap-2 px-4 pt-4">
+        <div className="w-full max-w-sm">{primary}</div>
+
+        {mode === 'auto' && canCashout && auto.running && (
+          <Button
+            size="sm"
+            variant="secondary"
+            className="w-full max-w-sm"
+            onClick={() => stopAuto('Autobet stopped.')}
+          >
+            Stop autobet
+          </Button>
+        )}
+
+        {queued && (
+          <p className="text-xs text-muted">
+            Queued for the next round —{' '}
+            <span className="tabular text-ink">
+              {stakeText || '0'} {config.code}
+            </span>
+          </p>
+        )}
+
+        {holding && myBet !== null && (
+          <p className="text-xs text-muted">
+            Riding{' '}
+            <span className="tabular text-ink">
+              {myBet.wager} {config.code}
+            </span>
+            {livePayout && (
+              <span className="tabular ml-2 font-semibold text-brand">+{livePayout}</span>
+            )}
+          </p>
+        )}
+      </div>
+
+      <div className="grid gap-x-6 gap-y-4 p-4 sm:grid-cols-2">
+        {/* Amount ---------------------------------------------------------- */}
+        <div>
+          <div className="mb-1.5 flex items-center justify-between text-xs font-medium text-muted">
+            <span>Amount</span>
+            <span className="tabular text-faint">
+              {balances[currency] ?? '0'} {config.code}
+            </span>
+          </div>
+          <div
+            className={cn(
+              'flex items-center gap-1 rounded-lg border bg-surface pr-1 pl-3 transition-colors focus-within:border-brand/60',
+              overBalance ? 'border-danger/60' : 'border-line',
+            )}
+          >
+            <input
+              aria-label="Bet amount"
+              inputMode="decimal"
+              value={stakeText}
+              disabled={mode === 'auto' && auto.running}
+              onChange={(e) => setStakeText(sanitiseDecimal(e.target.value))}
+              className="tabular h-10 w-full min-w-0 bg-transparent text-sm outline-none disabled:opacity-60"
+            />
+            <span className="shrink-0 pr-0.5 font-bold" style={{ color: config.color }}>
+              {config.symbol}
+            </span>
+            <button
+              type="button"
+              onClick={() => adjustStake((v) => v / 2n)}
+              className="h-7 shrink-0 rounded-md bg-elevated px-2 text-xs font-semibold text-muted transition-colors hover:bg-line hover:text-ink"
+            >
+              ½
+            </button>
+            <button
+              type="button"
+              onClick={() => adjustStake((v) => v * 2n)}
+              className="h-7 shrink-0 rounded-md bg-elevated px-2 text-xs font-semibold text-muted transition-colors hover:bg-line hover:text-ink"
+            >
+              2×
+            </button>
+            <div className="flex shrink-0 overflow-hidden rounded-md bg-elevated">
+              <IconButton
+                label="Decrease amount"
+                onClick={() => adjustStake((v) => (v > amountStep ? v - amountStep : 0n))}
+              >
+                <Minus className="size-3" />
+              </IconButton>
+              <IconButton label="Increase amount" onClick={() => adjustStake((v) => v + amountStep)}>
+                <Plus className="size-3" />
+              </IconButton>
+            </div>
+          </div>
+          {overBalance && <p className="mt-1 text-xs text-danger">Not enough {config.code}</p>}
+          <div className="mt-1.5 grid grid-cols-4 gap-1.5">
+            {AMOUNT_CHIPS.map((value, i) => (
+              <Chip
+                key={value}
+                label={AMOUNT_CHIP_LABELS[i]}
+                active={stakeText === value}
+                onClick={() => setStakeText(value)}
+              />
+            ))}
+          </div>
+          {mode === 'manual' && showProfit && profitOnWin !== null && (
+            <p className="mt-2 flex items-center justify-between text-xs">
+              <span className="text-muted">Profit on win</span>
+              <span className="tabular font-semibold text-brand">
+                {profitOnWin} {config.code}
+              </span>
+            </p>
+          )}
+        </div>
+
+        {/* Auto cash out --------------------------------------------------- */}
+        <div>
+          <div className="mb-1.5 flex items-center justify-between text-xs font-medium text-muted">
+            <span>Auto cash out</span>
+            {chance === null ? (
+              <span className="text-faint">Manual only</span>
+            ) : (
+              <span className="text-faint">
+                Chance <span className="tabular font-semibold text-ink">{formatChance(chance)}%</span>
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-1 rounded-lg border border-line bg-surface pr-1 pl-3 transition-colors focus-within:border-brand/60">
+            <input
+              aria-label="Auto cash out multiplier"
+              inputMode="decimal"
+              placeholder="—"
+              value={cashoutText}
+              disabled={mode === 'auto' && auto.running}
+              onChange={(e) => setCashoutText(sanitiseDecimal(e.target.value))}
+              className="tabular h-10 w-full min-w-0 bg-transparent text-sm outline-none placeholder:text-faint disabled:opacity-60"
+            />
+            <span className="shrink-0 pr-0.5 text-xs text-faint">×</span>
+            <IconButton label="Clear auto cash out" onClick={() => setCashoutText('')}>
+              <X className="size-3.5" />
+            </IconButton>
+            <div className="flex shrink-0 overflow-hidden rounded-md bg-elevated">
+              <IconButton label="Lower auto cash out" onClick={() => adjustCashout(-CASHOUT_STEP)}>
+                <ChevronLeft className="size-3.5" />
+              </IconButton>
+              <IconButton label="Raise auto cash out" onClick={() => adjustCashout(CASHOUT_STEP)}>
+                <ChevronRight className="size-3.5" />
+              </IconButton>
+            </div>
+          </div>
+          <div className="mt-1.5 grid grid-cols-4 gap-1.5">
+            {CASHOUT_CHIPS.map((value) => (
+              <Chip
+                key={value}
+                label={value}
+                active={cashoutText === value}
+                onClick={() => setCashoutText(value)}
+              />
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Autobet ----------------------------------------------------------- */}
+      {mode === 'auto' && (
+        <div className="flex flex-col gap-3 border-t border-line-soft p-4">
+          {auto.running && (
+            <div className="grid grid-cols-3 gap-2 rounded-lg border border-brand/30 bg-brand/5 p-2.5 text-center sm:max-w-md">
+              <Stat label="Bets left" value={auto.limited ? String(auto.remaining) : '∞'} />
+              <Stat
+                label="Profit"
+                value={fromMinor(auto.profit, config.code)}
+                tone={auto.profit > 0n ? 'brand' : auto.profit < 0n ? 'danger' : 'ink'}
+              />
+              <Stat label="Next bet" value={fromMinor(auto.nextStake, config.code)} />
+            </div>
+          )}
+
+          {/*
+            Two columns until the viewport is very wide: this card is only about
+            half the page, so a 4-up row at `xl` wraps every label inside it.
+          */}
+          <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">
+            <Field label="Number of bets" hint={<span className="text-faint">0 = until stopped</span>}>
+              <BoxedInput
+                ariaLabel="Number of bets"
+                value={betCount}
+                disabled={auto.running}
+                onChange={(v) => setBetCount(sanitiseInteger(v))}
+                suffix={
+                  <span className="text-xs text-faint">
+                    {parseCount(betCount) === 0 ? '∞' : 'bets'}
+                  </span>
+                }
+              />
+            </Field>
+
+            <ProgressionField
+              label="On win"
+              mode={onWinMode}
+              percent={onWinPercent}
+              disabled={auto.running}
+              onModeChange={setOnWinMode}
+              onPercentChange={(v) => setOnWinPercent(sanitiseDecimal(v))}
+            />
+            <ProgressionField
+              label="On loss"
+              mode={onLossMode}
+              percent={onLossPercent}
+              disabled={auto.running}
+              onModeChange={setOnLossMode}
+              onPercentChange={(v) => setOnLossPercent(sanitiseDecimal(v))}
+            />
+
+            <div className="grid grid-cols-2 gap-2">
+              <Field label="Stop on profit">
+                <BoxedInput
+                  ariaLabel="Stop on profit"
+                  value={stopProfitText}
+                  placeholder="—"
+                  disabled={auto.running}
+                  onChange={(v) => setStopProfitText(sanitiseDecimal(v))}
+                  suffix={
+                    <span className="text-xs font-bold" style={{ color: config.color }}>
+                      {config.symbol}
+                    </span>
+                  }
+                />
+              </Field>
+              <Field label="Stop on loss">
+                <BoxedInput
+                  ariaLabel="Stop on loss"
+                  value={stopLossText}
+                  placeholder="—"
+                  disabled={auto.running}
+                  onChange={(v) => setStopLossText(sanitiseDecimal(v))}
+                  suffix={
+                    <span className="text-xs font-bold" style={{ color: config.color }}>
+                      {config.symbol}
+                    </span>
+                  }
+                />
+              </Field>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Settings ---------------------------------------------------------- */}
+      <div className="border-t border-line-soft px-4 py-2.5">
+        <button
+          type="button"
+          aria-expanded={settingsOpen}
+          onClick={() => setSettingsOpen((open) => !open)}
+          className="flex w-full items-center justify-center gap-2 text-xs font-medium text-muted transition-colors hover:text-ink"
+        >
+          <Settings2 className="size-3.5" />
+          Settings
+        </button>
+        {settingsOpen && (
+          <div className="animate-rise mt-2 grid gap-1 sm:grid-cols-2">
+            <Toggle
+              label="Confirm large bets"
+              checked={confirmLarge}
+              onChange={setConfirmLarge}
+              hint="Over a quarter of your balance"
+            />
+            <Toggle label="Show profit on win" checked={showProfit} onChange={setShowProfit} />
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/* ----------------------------------------------------------------- bits */
+
+function IconButton({
+  label,
+  onClick,
+  children,
+  disabled,
+}: {
+  label: string
+  onClick: () => void
+  children: ReactNode
+  disabled?: boolean
+}): ReactElement {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      disabled={disabled}
+      onClick={onClick}
+      className="grid size-7 shrink-0 place-items-center bg-elevated text-muted transition-colors hover:bg-line hover:text-ink disabled:opacity-40"
+    >
+      {children}
+    </button>
+  )
+}
+
+function Chip({
+  label,
+  onClick,
+  active,
+}: {
+  label: string
+  onClick: () => void
+  active?: boolean
+}): ReactElement {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        'h-7 rounded-md border text-[11px] font-semibold transition-colors',
+        active
+          ? 'border-brand/60 bg-brand/10 text-brand'
+          : 'border-line bg-elevated text-muted hover:bg-line hover:text-ink',
+      )}
+    >
+      {label}
+    </button>
+  )
+}
+
+function Field({
+  label,
+  hint,
+  children,
+}: {
+  label: string
+  hint?: ReactNode
+  children: ReactNode
+}): ReactElement {
+  return (
+    <div>
+      <div className="mb-1.5 flex items-center justify-between text-xs font-medium text-muted">
+        <span>{label}</span>
+        {hint}
+      </div>
+      {children}
+    </div>
+  )
+}
+
+function BoxedInput({
+  ariaLabel,
+  value,
+  onChange,
+  suffix,
+  placeholder,
+  disabled,
+}: {
+  ariaLabel: string
+  value: string
+  onChange: (value: string) => void
+  suffix?: ReactNode
+  placeholder?: string
+  disabled?: boolean
+}): ReactElement {
+  return (
+    <div className="flex items-center gap-2 rounded-lg border border-line bg-surface px-3 transition-colors focus-within:border-brand/60">
+      <input
+        aria-label={ariaLabel}
+        inputMode="decimal"
+        value={value}
+        placeholder={placeholder}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.value)}
+        className="tabular h-9 w-full min-w-0 bg-transparent text-sm outline-none placeholder:text-faint disabled:opacity-60"
+      />
+      {suffix && <span className="shrink-0">{suffix}</span>}
+    </div>
+  )
+}
+
+function ProgressionField({
+  label,
+  mode,
+  percent,
+  disabled,
+  onModeChange,
+  onPercentChange,
+}: {
+  label: string
+  mode: ProgressionMode
+  percent: string
+  disabled: boolean
+  onModeChange: (mode: ProgressionMode) => void
+  onPercentChange: (value: string) => void
+}): ReactElement {
+  return (
+    <Field label={label}>
+      <div className="flex flex-col gap-1.5">
+        <Tabs
+          size="sm"
+          options={PROGRESSION_TABS}
+          value={mode}
+          className={disabled ? 'pointer-events-none opacity-60' : undefined}
+          onChange={onModeChange}
+        />
+        {mode === 'increase' && (
+          <BoxedInput
+            ariaLabel={`${label} increase percentage`}
+            value={percent}
+            disabled={disabled}
+            onChange={onPercentChange}
+            suffix={<span className="text-xs text-faint">%</span>}
+          />
+        )}
+      </div>
+    </Field>
+  )
+}
+
+function Stat({
+  label,
+  value,
+  tone = 'ink',
+}: {
+  label: string
+  value: string
+  tone?: 'ink' | 'brand' | 'danger'
+}): ReactElement {
+  return (
+    <div className="min-w-0">
+      <p className="truncate text-[10px] tracking-wide text-muted uppercase">{label}</p>
+      <p
+        className={cn(
+          'tabular truncate text-sm font-semibold',
+          tone === 'brand' ? 'text-brand' : tone === 'danger' ? 'text-danger' : 'text-ink',
+        )}
+      >
+        {value}
+      </p>
+    </div>
+  )
+}
+
+function Toggle({
+  label,
+  hint,
+  checked,
+  onChange,
+}: {
+  label: string
+  hint?: string
+  checked: boolean
+  onChange: (value: boolean) => void
+}): ReactElement {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+      className="flex items-center justify-between gap-3 rounded-lg px-1 py-1.5 text-left transition-colors hover:bg-elevated"
+    >
+      <span className="min-w-0">
+        <span className="block text-xs text-ink">{label}</span>
+        {hint && <span className="block text-[10px] text-faint">{hint}</span>}
+      </span>
+      <span
+        className={cn(
+          'relative h-5 w-9 shrink-0 rounded-full transition-colors',
+          checked ? 'bg-brand' : 'bg-line',
+        )}
+      >
+        <span
+          className={cn(
+            'absolute top-0.5 size-4 rounded-full bg-surface transition-all',
+            checked ? 'left-[1.125rem]' : 'left-0.5',
+          )}
+        />
+      </span>
+    </button>
+  )
+}

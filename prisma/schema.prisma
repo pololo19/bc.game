@@ -1,0 +1,407 @@
+// BC-style crypto casino — data model
+// Money is stored as BigInt in minor units (1 unit = 1e-8, i.e. "satoshi" precision)
+// for every currency. Never use floats for balances.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  username     String   @unique
+  email        String   @unique
+  passwordHash String
+  avatar       String?
+  role         String   @default("user") // user | admin
+  wagered      BigInt   @default(0) // lifetime wagered, normalised to USD minor units
+  rakebackPaid BigInt   @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  balances     Balance[]
+  seeds        Seed[]
+  bets         Bet[]
+  transactions Transaction[]
+  messages     ChatMessage[]
+  crashBets    CrashBet[]
+  minesGames   MinesGame[]
+
+  sportBets      SportBet[]
+  lotteryTickets LotteryTicket[]
+  predictionBets PredictionBet[]
+
+  @@index([wagered])
+}
+
+model Balance {
+  id       String @id @default(cuid())
+  userId   String
+  currency String
+  amount   BigInt @default(0)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, currency])
+  @@index([userId])
+}
+
+/// Provably-fair seed pair. The server seed is committed (hashed) before use and
+/// only revealed once the user rotates to a new pair.
+model Seed {
+  id             String    @id @default(cuid())
+  userId         String
+  serverSeed     String
+  serverSeedHash String
+  clientSeed     String
+  nonce          Int       @default(0)
+  active         Boolean   @default(true)
+  revealedAt     DateTime?
+  createdAt      DateTime  @default(now())
+
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bets Bet[]
+
+  @@index([userId, active])
+}
+
+model Bet {
+  id         String   @id @default(cuid())
+  userId     String
+  game       String // dice | limbo | mines | plinko | wheel | keno | crash
+  currency   String
+  wager      BigInt
+  payout     BigInt
+  multiplier Float
+  profit     BigInt
+  won        Boolean
+  seedId     String?
+  nonce      Int      @default(0)
+  state      String // JSON: game-specific inputs + outcome, for verification
+  createdAt  DateTime @default(now())
+
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  seed Seed? @relation(fields: [seedId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
+  @@index([game, createdAt])
+  @@index([multiplier])
+}
+
+/// Append-only ledger. Every balance mutation writes a row here.
+model Transaction {
+  id           String   @id @default(cuid())
+  userId       String
+  currency     String
+  amount       BigInt // signed
+  type         String // wager | payout | deposit | withdrawal | faucet | rakeback | bonus
+  refId        String? // bet id / crash bet id / external tx hash
+  balanceAfter BigInt
+  createdAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([refId])
+}
+
+model ChatMessage {
+  id        String   @id @default(cuid())
+  userId    String
+  room      String   @default("en")
+  body      String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([room, createdAt])
+}
+
+/// Multiplayer crash. Rounds are pre-committed: the crash point is derived from a
+/// server seed chain so every past round can be verified against the published hash.
+model CrashRound {
+  id         String    @id @default(cuid())
+  roundIndex Int       @unique
+  serverSeed String
+  hash       String
+  crashPoint Float
+  status     String    @default("pending") // pending | running | crashed
+  startedAt  DateTime?
+  crashedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  bets CrashBet[]
+
+  @@index([status])
+  @@index([roundIndex])
+}
+
+/// One stake in a crash round. `mode` splits the classic cash-out game from
+/// Trenball, the colour side bet settled from the same crash point.
+///
+/// The uniqueness key is (round, user, mode, pick) because a player may hold a
+/// classic bet AND one bet per colour in the same round. `pick` is non-null with
+/// a "none" sentinel on purpose: SQLite treats NULLs as distinct inside a unique
+/// index, so a nullable column would silently allow duplicate classic bets.
+model CrashBet {
+  id           String   @id @default(cuid())
+  roundId      String
+  userId       String
+  currency     String
+  wager        BigInt
+  mode         String   @default("classic") // classic | trenball
+  pick         String   @default("none") // none | red | green | moon
+  autoCashout  Float?
+  cashedOutAt  Float?
+  payout       BigInt   @default(0)
+  settled      Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  round CrashRound @relation(fields: [roundId], references: [id], onDelete: Cascade)
+  user  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([roundId, userId, mode, pick])
+  @@index([roundId])
+  @@index([roundId, mode])
+}
+
+/// Mines is stateful across requests, so the board lives server-side and the
+/// client only ever learns tiles it has actually revealed.
+model MinesGame {
+  id          String   @id @default(cuid())
+  userId      String
+  currency    String
+  wager       BigInt
+  mineCount   Int
+  minePositions String // JSON int[] — never sent to the client while active
+  revealed    String   @default("[]") // JSON int[]
+  status      String   @default("active") // active | busted | cashed
+  seedId      String?
+  nonce       Int      @default(0)
+  payout      BigInt   @default(0)
+  createdAt   DateTime @default(now())
+  endedAt     DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+}
+
+// ---------------------------------------------------------------------------
+// SPORTSBOOK
+//
+// There is no live odds feed in this build and no network access at all. Every
+// fixture, price and result is SIMULATED server-side. What makes that honest
+// rather than arbitrary: each event commits to `hash = sha256(serverSeed)` when
+// it is created, and the final score is derived from that seed on settlement.
+// The seed is revealed with the result, so anyone can recompute the score and
+// confirm it was fixed before the first bet was ever taken.
+//
+// Prices carry the same 1% edge as every other game: fair decimal odds are
+// 1 / probability, and the offered `odds` are 0.99 / probability.
+// ---------------------------------------------------------------------------
+
+/// One simulated fixture. `serverSeed` is only meaningful to a client once
+/// `status` is "settled" — before that only `hash` is published.
+model SportEvent {
+  id         String    @id @default(cuid())
+  sport      String // soccer | basketball | tennis | esports
+  league     String
+  homeTeam   String
+  awayTeam   String
+  startsAt   DateTime
+  status     String    @default("scheduled") // scheduled | live | settled
+  homeScore  Int?
+  awayScore  Int?
+  serverSeed String // revealed on settle
+  hash       String // sha256(serverSeed) — committed before betting opens
+  settledAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  markets SportMarket[]
+
+  @@index([status, startsAt])
+  @@index([sport, startsAt])
+  @@index([startsAt])
+}
+
+/// A betting market on an event (match result, over/under, both teams to score).
+model SportMarket {
+  id        String   @id @default(cuid())
+  eventId   String
+  kind      String // 1x2 | totals | btts
+  name      String
+  status    String   @default("open") // open | suspended | settled
+  createdAt DateTime @default(now())
+
+  event      SportEvent       @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  selections SportSelection[]
+
+  @@index([eventId])
+  @@index([eventId, kind])
+  @@index([status])
+}
+
+/// One outcome a player can back. `probability` is the simulator's true chance;
+/// `odds` is the priced-in version (0.99 / probability), so the 1% edge lives in
+/// the price, never in a skewed RNG.
+model SportSelection {
+  id          String   @id @default(cuid())
+  marketId    String
+  label       String
+  odds        Float
+  probability Float
+  result      String   @default("pending") // pending | won | lost | void
+  createdAt   DateTime @default(now())
+
+  market SportMarket   @relation(fields: [marketId], references: [id], onDelete: Cascade)
+  legs   SportBetLeg[]
+
+  @@index([marketId])
+  @@index([result])
+}
+
+/// A slip. One leg is a single; more than one leg is an accumulator (parlay) and
+/// `combinedOdds` is the product of every leg's odds at placement.
+model SportBet {
+  id              String    @id @default(cuid())
+  userId          String
+  currency        String
+  stake           BigInt
+  potentialPayout BigInt
+  payout          BigInt    @default(0)
+  combinedOdds    Float
+  status          String    @default("open") // open | won | lost | void
+  settledAt       DateTime?
+  createdAt       DateTime  @default(now())
+
+  user User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  legs SportBetLeg[]
+
+  @@index([userId, createdAt])
+  @@index([status])
+  @@index([createdAt])
+}
+
+/// Join row between a slip and a selection. Odds are frozen at placement so a
+/// later price move can never change what an already-placed bet pays.
+model SportBetLeg {
+  id              String   @id @default(cuid())
+  betId           String
+  selectionId     String
+  oddsAtPlacement Float
+  createdAt       DateTime @default(now())
+
+  bet       SportBet       @relation(fields: [betId], references: [id], onDelete: Cascade)
+  selection SportSelection @relation(fields: [selectionId], references: [id], onDelete: Cascade)
+
+  @@index([betId])
+  @@index([selectionId])
+}
+
+// ---------------------------------------------------------------------------
+// LOTTERY
+//
+// Draws are pre-committed the same way crash rounds are: the server seed is
+// generated and hashed when the draw opens, tickets are sold against the
+// published hash, and the winning numbers are derived from the seed at draw
+// time. The seed is revealed alongside the numbers so every draw is checkable.
+// ---------------------------------------------------------------------------
+
+model LotteryDraw {
+  id             String    @id @default(cuid())
+  drawIndex      Int       @unique
+  serverSeed     String // revealed once status is "drawn"
+  hash           String // sha256(serverSeed) — published while tickets are on sale
+  drawsAt        DateTime
+  status         String    @default("open") // open | drawn
+  winningNumbers String    @default("[]") // JSON int[] — empty until drawn
+  ticketPrice    BigInt
+  currency       String
+  drawnAt        DateTime?
+  createdAt      DateTime  @default(now())
+
+  tickets LotteryTicket[]
+
+  @@index([status, drawsAt])
+  @@index([drawIndex])
+}
+
+model LotteryTicket {
+  id        String   @id @default(cuid())
+  drawId    String
+  userId    String
+  numbers   String // JSON int[] — the player's picks
+  currency  String
+  price     BigInt
+  matched   Int      @default(0)
+  payout    BigInt   @default(0)
+  settled   Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  draw LotteryDraw @relation(fields: [drawId], references: [id], onDelete: Cascade)
+  user User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([drawId])
+  @@index([drawId, settled])
+  @@index([userId, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// CRYPTO PRICE PREDICTION
+//
+// Binary up/down on a SIMULATED price feed — there is no price API here. The
+// whole path from `openPrice` to `closePrice` is generated deterministically
+// from the round's committed seed, so the walk is fixed before betting opens and
+// `pricePath` is published on settlement for verification against `hash`.
+//
+// A correct call pays stake * 1.98 (a fair even-money book doubled, less the
+// standard 1% edge); an exact-flat close is a push and refunds the stake.
+// ---------------------------------------------------------------------------
+
+model PredictionRound {
+  id         String    @id @default(cuid())
+  asset      String // BTC | ETH | SOL — a label on the simulation, not a real ticker
+  roundIndex Int
+  serverSeed String // revealed on settle
+  hash       String // sha256(serverSeed) — committed before betting opens
+  status     String    @default("betting") // betting | locked | settled
+  openPrice  Float
+  closePrice Float?
+  lockAt     DateTime
+  settleAt   DateTime
+  pricePath  String    @default("[]") // JSON number[] — withheld until settle
+  settledAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  bets PredictionBet[]
+
+  @@unique([asset, roundIndex])
+  @@index([asset, status])
+  @@index([status, settleAt])
+}
+
+model PredictionBet {
+  id        String   @id @default(cuid())
+  roundId   String
+  userId    String
+  currency  String
+  stake     BigInt
+  direction String // up | down
+  payout    BigInt   @default(0)
+  settled   Boolean  @default(false)
+  result    String? // won | lost | push
+  createdAt DateTime @default(now())
+
+  round PredictionRound @relation(fields: [roundId], references: [id], onDelete: Cascade)
+  user  User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([roundId, userId])
+  @@index([roundId])
+  @@index([userId, createdAt])
+}

@@ -1,0 +1,231 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-base: #0a0c12;
+  --color-surface: #121620;
+  --color-panel: #171c28;
+  --color-elevated: #1e2532;
+  --color-line: #262e3d;
+  --color-line-soft: #1d2431;
+
+  --color-ink: #e8ecf4;
+  --color-muted: #8792a8;
+  --color-faint: #5d6779;
+
+  --color-brand: #22e07a;
+  --color-brand-dim: #16a75a;
+  --color-gold: #f6c945;
+  /* The one hue the palette was missing: the crash history strip needs THREE
+     warm-to-cool bands (under 2x, 2x-10x, 10x+) and `gold` can only carry one. */
+  --color-orange: #ff9a3d;
+  --color-danger: #ff5c5c;
+  --color-info: #5b8cff;
+  --color-violet: #a479ff;
+
+  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, monospace;
+
+  --radius-card: 14px;
+}
+
+/*
+ * THEMING STRATEGY
+ * ----------------
+ * The `@theme` block above IS the dark palette: Tailwind v4 emits every
+ * `--color-*` entry as a custom property on `:root` (inside `@layer theme`) and
+ * compiles `bg-panel` / `text-muted` / `border-line` to `var(--color-…)`.
+ * Light mode therefore needs no new utilities and no markup changes — it simply
+ * re-declares the same variable names on `html[data-theme='light']`, and every
+ * component in the app repaints itself.
+ *
+ * The blocks below are UNLAYERED, so they outrank Tailwind's layered `:root`
+ * output regardless of specificity. `:root` alone stays dark, which keeps dark
+ * the default when no attribute is present (SSR, no JS, storage blocked);
+ * `html[data-theme='dark']` restates it so the toggle works in both directions.
+ *
+ * Light-mode accents are NOT the dark ones: #22e07a on white is ~1.7:1. Each
+ * accent has a darkened twin chosen to clear 4.5:1 against #ffffff, so a
+ * `text-brand` amount or a `text-danger` warning stays readable on a light card.
+ */
+
+:root {
+  color-scheme: dark;
+  --scrollbar-thumb-hover: #33405a;
+}
+
+html[data-theme='dark'] {
+  color-scheme: dark;
+
+  --color-base: #0a0c12;
+  --color-surface: #121620;
+  --color-panel: #171c28;
+  --color-elevated: #1e2532;
+  --color-line: #262e3d;
+  --color-line-soft: #1d2431;
+
+  --color-ink: #e8ecf4;
+  --color-muted: #8792a8;
+  --color-faint: #5d6779;
+
+  --color-brand: #22e07a;
+  --color-brand-dim: #16a75a;
+  --color-gold: #f6c945;
+  --color-orange: #ff9a3d;
+  --color-danger: #ff5c5c;
+  --color-info: #5b8cff;
+  --color-violet: #a479ff;
+
+  --scrollbar-thumb-hover: #33405a;
+}
+
+html[data-theme='light'] {
+  color-scheme: light;
+
+  /* Surfaces invert their order: the page ground is tinted, cards are pure white. */
+  --color-base: #f5f7fa;
+  --color-surface: #ffffff;
+  --color-panel: #ffffff;
+  --color-elevated: #eceff5;
+  --color-line: #d5dce8;
+  --color-line-soft: #e6eaf1;
+
+  /* ink 17.1:1 · muted 5.6:1 · faint 4.7:1 — all on --color-base. */
+  --color-ink: #0f1420;
+  --color-muted: #59637a;
+  --color-faint: #666f86;
+
+  /* Contrast on #ffffff: brand 4.9 · gold 4.9 · orange 5.9 · danger 5.5 · info 6.2 · violet 6.3. */
+  --color-brand: #0a8248;
+  --color-brand-dim: #046b39;
+  --color-gold: #8d6c05;
+  --color-orange: #a54a06;
+  --color-danger: #c92a2a;
+  --color-info: #2158d0;
+  --color-violet: #6d3fd6;
+
+  --scrollbar-thumb-hover: #b8c2d2;
+}
+
+/* White cards on a near-white ground need more than a hairline to read as cards. */
+html[data-theme='light'] .panel {
+  box-shadow:
+    0 1px 2px rgb(15 20 32 / 0.04),
+    0 2px 8px -4px rgb(15 20 32 / 0.08);
+}
+
+html,
+body {
+  background: var(--color-base);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  margin: 0;
+}
+
+/* Numbers in bet panels, multipliers and balances must not jitter as they tick. */
+.tabular {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum';
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-line);
+  border-radius: 99px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover);
+}
+
+@layer utilities {
+  .panel {
+    background: var(--color-panel);
+    border: 1px solid var(--color-line-soft);
+    border-radius: var(--radius-card);
+  }
+  .glow-brand {
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--color-brand) 35%, transparent),
+      0 8px 30px -8px color-mix(in srgb, var(--color-brand) 45%, transparent);
+  }
+  .glow-danger {
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--color-danger) 35%, transparent),
+      0 8px 30px -8px color-mix(in srgb, var(--color-danger) 45%, transparent);
+  }
+  .no-spin::-webkit-outer-spin-button,
+  .no-spin::-webkit-inner-spin-button {
+    appearance: none;
+    margin: 0;
+  }
+  .no-spin {
+    appearance: textfield;
+    -moz-appearance: textfield;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.animate-rise {
+  animation: rise 0.22s ease-out;
+}
+
+@keyframes pop {
+  0% {
+    transform: scale(0.86);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.04);
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+.animate-pop {
+  animation: pop 0.2s ease-out;
+}
+
+@keyframes pulse-ring {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-brand) 50%, transparent);
+  }
+  70% {
+    box-shadow: 0 0 0 12px color-mix(in srgb, var(--color-brand) 0%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-brand) 0%, transparent);
+  }
+}
+.animate-pulse-ring {
+  animation: pulse-ring 1.4s ease-out infinite;
+}
+
+/* Respect users who have asked the OS to tone motion down. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

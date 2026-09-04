@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, type ReactElement } from 'react'
+import { HelpCircle } from 'lucide-react'
 import { TRENBALL_GREEN_AT, TRENBALL_MOON_AT } from '@/lib/games/trenball'
 import { cn, formatMultiplier } from '@/lib/utils'
 
@@ -61,10 +62,17 @@ export const TIER_DOT: Record<CrashTier, string> = {
   moon: 'bg-gold',
 }
 
+/**
+ * The chip fills are plain classes from globals.css rather than `bg-orange/10`
+ * because they have to be OPAQUE — the analysis board draws a thread behind its
+ * chips, and a 10% alpha would let it run straight through them. They read the
+ * same as the old tints: the colour is mixed against the card ground instead of
+ * layered over it. Pair with `border` for the width.
+ */
 export const TIER_CHIP: Record<CrashTier, string> = {
-  red: 'border-orange/25 bg-orange/10',
-  green: 'border-brand/20 bg-brand/10',
-  moon: 'border-gold/25 bg-gold/10',
+  red: 'chip-red',
+  green: 'chip-green',
+  moon: 'chip-moon',
 }
 
 export const TIER_LABEL: Record<CrashTier, string> = {
@@ -82,20 +90,177 @@ export const TIER_RANGE: Record<CrashTier, string> = {
 /** Low → high, so legends and summaries always list the bands in one order. */
 export const TIER_ORDER: readonly CrashTier[] = ['red', 'green', 'moon']
 
+/** Rounds the popover lists. Twenty is a screen's worth of trend at a glance. */
+const ROAD_LIMIT = 20
+
 /**
- * Rows in the roadmap. Six is the baccarat "big road" convention and it keeps
- * the popover a fixed height no matter how many rounds have piled up — the
- * board grows sideways into its own scroller instead.
+ * The round-id gutter on the board, and the inset the thread is drawn at. These
+ * two MUST agree: the thread is one SVG stretched across the whole board rather
+ * than a segment per row, so it has to start where the track starts — past the
+ * id column (3rem) and the `gap-2` after it (0.5rem).
  */
-const ROAD_ROWS = 6
-
-/** Ten columns of history is plenty to look at; older rounds fall off the left. */
-const ROAD_LIMIT = ROAD_ROWS * 20
+const ID_COLUMN = 'w-12'
+const TRACK_INSET = 'left-14'
 
 /**
- * The Trend popover behind the grid button: a dot-matrix roadmap of settled
- * rounds. Dots fill top-to-bottom then wrap to the next column, oldest at the
- * left, so a streak reads as a block of one colour.
+ * The green thread through the board: one polyline joining each round to the one
+ * before it, so alternation across the split is a shape rather than a column of
+ * chips you have to read down.
+ *
+ * The geometry is a pure function of the page — no refs, no measuring, nothing
+ * that has to re-run when the panel resizes. Anchors are the two column centres
+ * (25 and 75 across the track) and rows are uniformly tall, which puts the i-th
+ * round at (i + 0.5) / n of the height. `preserveAspectRatio="none"` lets that
+ * 100×100 viewBox stretch to whatever the track actually measures, and
+ * `vector-effect` keeps the stroke 2px wide instead of stretching with it.
+ *
+ * Green regardless of the bands it joins: the thread is the path between rounds,
+ * not a verdict on any one of them — the chips carry the colour.
+ */
+function TrendThread({
+  rounds,
+  threshold,
+}: {
+  rounds: CrashRound[]
+  threshold: number
+}): ReactElement | null {
+  // A single round has nothing to join, and the empty board is handled upstream.
+  if (rounds.length < 2) return null
+
+  const points = rounds
+    .map((round, i) => {
+      const x = round.crashPoint < threshold ? 25 : 75
+      const y = ((i + 0.5) / rounds.length) * 100
+      return `${x},${y.toFixed(4)}`
+    })
+    .join(' ')
+
+  return (
+    <div
+      className={cn('pointer-events-none absolute inset-y-0 right-0', TRACK_INSET)}
+      aria-hidden
+    >
+      <svg
+        viewBox="0 0 100 100"
+        preserveAspectRatio="none"
+        className="h-full w-full text-brand"
+      >
+        {/* `currentColor` rather than a stroke utility, so the one green here is
+            the same token every other brand-coloured surface reads. */}
+        <polyline
+          points={points}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
+    </div>
+  )
+}
+
+/**
+ * THE TREND BOARD — one round per row, newest at the top, exactly as the
+ * reference draws it: the round id in a gutter, the multiplier as a chip parked
+ * in the column for its side of the split, and a thread joining consecutive
+ * rounds so a zig-zag reads as alternation and a straight run down one side
+ * reads as a combo.
+ *
+ * Shared, not duplicated: the Trend popover splits at the Green threshold, which
+ * is the band boundary the game itself pays on, while the Analysis tab splits
+ * wherever the player points it. Same board, one number apart.
+ *
+ * Returns a fragment — the caller owns the card, and adds a footer to it if it
+ * has one to add.
+ */
+export function TrendBoard({
+  rounds,
+  threshold,
+}: {
+  /** Newest first: the thread is drawn in the order the rows are given. */
+  rounds: CrashRound[]
+  threshold: number
+}): ReactElement {
+  const label = formatMultiplier(threshold)
+
+  return (
+    <>
+      {/* Headers live outside the scroller so they stay put, and carry the same
+          `ID_COLUMN` spacer and `gap-2` the rows do so the columns line up. */}
+      <div className="flex items-center gap-2 border-b border-line-soft px-2.5 py-2 text-[11px] font-medium text-muted">
+        <span className={cn(ID_COLUMN, 'shrink-0 pl-1.5 text-[10px] text-faint')}>Round</span>
+        <span className="grid flex-1 grid-cols-2 text-center">
+          <span>Under {label}</span>
+          <span>{label} and above</span>
+        </span>
+      </div>
+
+      <div className="max-h-[40vh] overflow-y-auto px-2.5 py-1.5">
+        <div className="relative">
+          <TrendThread rounds={rounds} threshold={threshold} />
+
+          {/* `relative` lifts the rows over the thread, which is what makes the
+              chips read as beads on it rather than boxes behind it. */}
+          <ol className="relative flex flex-col">
+            {rounds.map((round, i) => {
+              const tier = tierOf(round.crashPoint)
+              const isBelow = round.crashPoint < threshold
+              return (
+                <li
+                  key={round.roundIndex}
+                  className={cn(
+                    // Fixed height: the thread puts the i-th round at
+                    // (i + 0.5) / n of the board, which is only true while every
+                    // row measures the same.
+                    'flex h-7 items-center gap-2 rounded-md',
+                    i % 2 === 1 && 'bg-elevated/25',
+                  )}
+                >
+                  <span
+                    className={cn(
+                      ID_COLUMN,
+                      'tabular shrink-0 pl-1.5 text-[10px] leading-none text-faint',
+                    )}
+                  >
+                    {round.roundIndex}
+                  </span>
+                  <span className="grid flex-1 grid-cols-2">
+                    <span
+                      className={cn('flex justify-center', isBelow ? 'col-start-1' : 'col-start-2')}
+                    >
+                      <span
+                        title={`Round #${round.roundIndex} · ${formatMultiplier(round.crashPoint)} · ${TIER_LABEL[tier]}`}
+                        className={cn(
+                          'inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5',
+                          TIER_CHIP[tier],
+                        )}
+                      >
+                        <span
+                          className={cn('size-1 shrink-0 rounded-full', TIER_DOT[tier])}
+                          aria-hidden
+                        />
+                        <span className={cn('tabular text-[11px] font-semibold', TIER_TEXT[tier])}>
+                          {formatMultiplier(round.crashPoint)}
+                        </span>
+                      </span>
+                    </span>
+                  </span>
+                </li>
+              )
+            })}
+          </ol>
+        </div>
+      </div>
+    </>
+  )
+}
+
+/**
+ * The Trend popover behind the grid button: the last rounds as a trend board,
+ * split at the Green threshold — the same 2.00x line the Trenball picks pay on,
+ * so the panel reads the bet rather than an arbitrary cut.
  *
  * It is a picture of the past and nothing more — see the explainer at the foot,
  * which says so in as many words.
@@ -115,20 +280,18 @@ export function CrashTrend({
     return () => document.removeEventListener('keydown', onKey)
   }, [onClose])
 
-  // Oldest → newest: a roadmap reads left-to-right in time, which is the
-  // opposite of the strip. Sorted on a copy — `history` is a prop.
-  const road = useMemo(() => {
-    const chronological = [...history].sort((a, b) => a.roundIndex - b.roundIndex)
-    return chronological.slice(Math.max(0, chronological.length - ROAD_LIMIT))
-  }, [history])
+  // Newest first, which is the direction the board reads: the latest round is
+  // the top row. Sorted on a copy — `history` is a prop.
+  const road = useMemo(
+    () => [...history].sort((a, b) => b.roundIndex - a.roundIndex).slice(0, ROAD_LIMIT),
+    [history],
+  )
 
   const counts = useMemo(() => {
     const tally: Record<CrashTier, number> = { red: 0, green: 0, moon: 0 }
     for (const round of road) tally[tierOf(round.crashPoint)] += 1
     return tally
   }, [road])
-
-  const newestIndex = road.length > 0 ? road[road.length - 1].roundIndex : null
 
   return (
     <>
@@ -138,12 +301,12 @@ export function CrashTrend({
       <div
         role="dialog"
         aria-label="Round trend chart"
-        className="animate-rise absolute top-full right-0 z-50 mt-2 w-[min(92vw,30rem)] rounded-card border border-line bg-panel p-3 shadow-2xl"
+        className="animate-rise absolute top-full right-0 z-50 mt-2 w-[min(92vw,24rem)] rounded-card border border-line bg-panel p-3 shadow-2xl"
       >
         <div className="mb-2 flex items-baseline justify-between gap-2">
           <h3 className="text-sm font-semibold text-ink">Trend</h3>
           <p className="tabular text-[11px] text-faint">
-            {road.length} {road.length === 1 ? 'round' : 'rounds'} · oldest left
+            {road.length} {road.length === 1 ? 'round' : 'rounds'} · newest first
           </p>
         </div>
 
@@ -151,35 +314,8 @@ export function CrashTrend({
           <p className="py-3 text-xs text-faint">No rounds yet — the first result lands soon.</p>
         ) : (
           <>
-            <div className="overflow-x-auto rounded-lg border border-line-soft bg-surface p-2">
-              {/*
-               * `grid-flow-col` + a fixed row count is what produces the big-road
-               * fill order: the browser lays items down the column, then starts a
-               * new one. No index arithmetic, and it stays correct at any length.
-               */}
-              <ol className="grid w-max grid-flow-col grid-rows-6 gap-1.5">
-                {road.map((round) => {
-                  const tier = tierOf(round.crashPoint)
-                  return (
-                    <li key={round.roundIndex} className="flex">
-                      <span
-                        title={`Round #${round.roundIndex} · ${formatMultiplier(round.crashPoint)} · ${TIER_LABEL[tier]}`}
-                        className={cn(
-                          'block size-3 rounded-full',
-                          TIER_DOT[tier],
-                          round.roundIndex === newestIndex && 'ring-2 ring-ink/40',
-                        )}
-                        aria-hidden
-                      />
-                      {/* The dot carries the meaning visually; this carries it to a screen reader. */}
-                      <span className="sr-only">
-                        Round {round.roundIndex}: {formatMultiplier(round.crashPoint)},{' '}
-                        {TIER_LABEL[tier]}
-                      </span>
-                    </li>
-                  )
-                })}
-              </ol>
+            <div className="overflow-hidden rounded-lg border border-line-soft bg-surface">
+              <TrendBoard rounds={road} threshold={TRENBALL_GREEN_AT} />
             </div>
 
             <ul className="mt-2 grid grid-cols-3 gap-1.5">
@@ -212,22 +348,33 @@ export function CrashTrend({
           </>
         )}
 
-        <div className="mt-2.5 rounded-lg border border-line-soft bg-surface p-2.5">
-          <h4 className="mb-1 text-[11px] font-semibold text-ink">
-            Understanding the trend chart
-          </h4>
-          <p className="text-[11px] leading-relaxed text-muted">
-            Each dot is one settled round, coloured by the band it landed in — the same three
-            bands the Trenball picks pay on. Dots fill top to bottom, then wrap to the next
-            column, so the oldest round is top-left and the newest carries a ring.
-          </p>
-          <p className="mt-1.5 text-[11px] leading-relaxed text-muted">
-            <span className="font-semibold text-ink">It has no predictive value.</span> This is a
-            drawing of results that have already settled. Every round&rsquo;s crash point comes
-            from its own independently committed seed, so a column of one colour does not make
-            another colour due, and nothing on this chart changes the odds of the next round.
-          </p>
-        </div>
+        {/*
+          Collapsed by default. The warning underneath matters, but it is two
+          paragraphs of reading in a popover people open to glance at a shape — a
+          <details> keeps it one click away and costs no state or keyboard work.
+        */}
+        <details className="group mt-2.5 rounded-lg bg-surface">
+          <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-lg px-2.5 py-2 text-[11px] font-semibold text-muted transition-colors hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand">
+            <HelpCircle className="size-3.5 shrink-0 text-faint" aria-hidden />
+            Understanding Trend Chart
+          </summary>
+
+          <div className="px-2.5 pb-2.5">
+            <p className="text-[11px] leading-relaxed text-muted">
+              One row per settled round, newest at the top. A round that crashed under{' '}
+              {formatMultiplier(TRENBALL_GREEN_AT)} sits in the left column and one that reached it
+              sits in the right, with the thread joining them in order — so alternation zig-zags and
+              a run down one side is a combo. The chip&rsquo;s colour is the band the round landed
+              in, the same three bands the Trenball picks pay on.
+            </p>
+            <p className="mt-1.5 text-[11px] leading-relaxed text-muted">
+              <span className="font-semibold text-ink">It has no predictive value.</span> This is a
+              drawing of results that have already settled. Every round&rsquo;s crash point comes
+              from its own independently committed seed, so a run down one side does not make the
+              other side due, and nothing on this chart changes the odds of the next round.
+            </p>
+          </div>
+        </details>
       </div>
     </>
   )

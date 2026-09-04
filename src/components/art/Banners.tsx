@@ -141,7 +141,7 @@ function VipScene(): ReactElement {
     <>
       <defs>
         <linearGradient id="vip-sky" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#0a0c12" />
+          <stop offset="0" stopColor="#232626" />
           <stop offset="0.55" stopColor="#231803" />
           <stop offset="1" stopColor="#0a0810" />
         </linearGradient>
@@ -289,7 +289,7 @@ function CrashScene(): ReactElement {
         <linearGradient id="cra-sky" x1="0" y1="1" x2="1" y2="0">
           <stop offset="0" stopColor="#08090f" />
           <stop offset="0.55" stopColor="#210c12" />
-          <stop offset="1" stopColor="#0a0c12" />
+          <stop offset="1" stopColor="#232626" />
         </linearGradient>
         <radialGradient id="cra-glow">
           <stop offset="0" stopColor="#ff5c5c" stopOpacity="0.45" />

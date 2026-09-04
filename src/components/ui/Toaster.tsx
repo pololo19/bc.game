@@ -22,7 +22,14 @@ export function Toaster() {
   return (
     <div
       aria-live="polite"
-      className="pointer-events-none fixed bottom-4 left-1/2 z-[60] flex w-[min(92vw,26rem)] -translate-x-1/2 flex-col gap-2"
+      /*
+       * Top-right, clear of the sticky header rather than tucked right under
+       * it: `--spacing-header` (globals.css) is the same token the header,
+       * sidebar and chat panel size themselves against, so this drops one
+       * `1rem` gap below the bar however tall it is, instead of a number that
+       * would drift out of sync with it.
+       */
+      className="pointer-events-none fixed top-[calc(var(--spacing-header)+1rem)] right-4 z-[60] flex w-[min(92vw,26rem)] flex-col gap-2"
     >
       {toasts.map((t) => {
         const Icon = ICONS[t.tone]

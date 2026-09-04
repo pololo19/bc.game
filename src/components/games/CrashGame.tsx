@@ -11,14 +11,15 @@ import {
 } from 'react'
 import Link from 'next/link'
 import { ShieldCheck } from 'lucide-react'
-import { CrashChart, type CrashCashoutLabel } from './crash/CrashChart'
+import { CrashChart, type CrashCashoutLabel, type CrashOwnCashout } from './crash/CrashChart'
 import { CrashControls, type CrashBetRequest } from './crash/CrashControls'
 import { CrashHistory } from './crash/CrashHistory'
 import { CrashPlayers } from './crash/CrashPlayers'
+import { CRASH_MODES, type CrashMode } from './crash/mode'
 import { TrenballPanel, type TrenballBetRequest } from './crash/TrenballPanel'
 import { Tabs } from '@/components/ui/Tabs'
-import { multiplierAt, timeToMultiplier } from '@/lib/games/crash'
-import { TRENBALL_PICKS, isTrenballPick, type TrenballPick } from '@/lib/games/trenball'
+import { rawMultiplierAt, timeToMultiplier } from '@/lib/games/crash'
+import { isTrenballPick, type TrenballPick } from '@/lib/games/trenball'
 import { useSession } from '@/store/session'
 import { toast } from '@/store/toast'
 import { cn, formatMultiplier } from '@/lib/utils'
@@ -35,10 +36,11 @@ import { cn, formatMultiplier } from '@/lib/utils'
 
 type Phase = 'betting' | 'running' | 'crashed'
 /**
- * One bar switches everything you can do under the chart: the two classic bet
- * modes and the Trenball board, exactly as BC.Game groups them.
+ * How a CLASSIC bet is placed — by hand or by the autobet machine. Which market
+ * you are betting on is a separate axis, `CrashMode`, and it is switched from
+ * above the bet list rather than from this bar, exactly as BC.Game has it.
  */
-type BetTab = 'manual' | 'auto' | 'trenball'
+type BetTab = 'manual' | 'auto'
 
 interface CrashPlayer {
   username: string
@@ -89,19 +91,12 @@ interface Outcome {
 const BET_TABS: { value: BetTab; label: string }[] = [
   { value: 'manual', label: 'Manual' },
   { value: 'auto', label: 'Auto' },
-  { value: 'trenball', label: 'Trenball' },
 ]
 
 /** Stable empty shapes, so a null stream state never remounts a panel's memo. */
 const NO_PLAYERS: CrashPlayer[] = []
 const NO_TRENBALL: CrashTrenballBet[] = []
 const NO_HISTORY: { roundIndex: number; crashPoint: number; hash?: string }[] = []
-const EMPTY_TOTALS: Record<TrenballPick, CrashTrenballTotal> = {
-  crash: { count: 0, staked: '0.00' },
-  red: { count: 0, staked: '0.00' },
-  green: { count: 0, staked: '0.00' },
-  moon: { count: 0, staked: '0.00' },
-}
 
 export function CrashGame(): ReactElement {
   // Separate selectors: an object selector would return a fresh reference every
@@ -114,11 +109,13 @@ export function CrashGame(): ReactElement {
   const username = user?.username
 
   const [state, setState] = useState<CrashState | null>(null)
+  const [mode, setMode] = useState<CrashMode>('classic')
   const [tab, setTab] = useState<BetTab>('manual')
   const [busy, setBusy] = useState(false)
   const [countdownMs, setCountdownMs] = useState(0)
   const [outcome, setOutcome] = useState<Outcome | null>(null)
   const [queued, setQueued] = useState(false)
+  const [trenballQueued, setTrenballQueued] = useState<TrenballBetRequest[]>([])
 
   /**
    * Server clock minus ours. The countdown is drawn from `phaseEndsAt`, an
@@ -128,6 +125,12 @@ export function CrashGame(): ReactElement {
   const skew = useRef(0)
   /** A manual bet committed mid-round, waiting for the window to open. */
   const queuedBet = useRef<CrashBetRequest | null>(null)
+  /**
+   * Trenball's queue: the picks committed while a round was in play, waiting for
+   * the next betting window. A ref so the transition effect never reads a stale
+   * copy, mirrored into state so the panel can draw and cancel them.
+   */
+  const trenballQueue = useRef<TrenballBetRequest[]>([])
   const settledRound = useRef<string | null>(null)
   const prevPhase = useRef<Phase | null>(null)
   const phaseRef = useRef<Phase>('betting')
@@ -250,13 +253,9 @@ export function CrashGame(): ReactElement {
     }
   }, [setBalance])
 
-  const handleTrenballBet = useCallback(
+  /** The POST itself. No busy handling and no queue logic — see `submitBet`. */
+  const submitTrenballBet = useCallback(
     async (req: TrenballBetRequest): Promise<boolean> => {
-      if (!user) {
-        openAuth('login')
-        return false
-      }
-      setBusy(true)
       try {
         const res = await fetch('/api/crash/trenball', {
           method: 'POST',
@@ -271,12 +270,47 @@ export function CrashGame(): ReactElement {
       } catch (error) {
         toast.error((error as Error).message)
         return false
-      } finally {
-        setBusy(false)
       }
     },
-    [currency, openAuth, setBalance, user],
+    [currency, setBalance],
   )
+
+  /**
+   * Betting phase: place it now. Mid-round: hold it and fire on the next window
+   * — the same contract the classic panel runs on, one queue slot per pick
+   * rather than one for the panel, because Trenball's four picks are four
+   * independent bets. Nothing is debited until the bet actually goes in, so a
+   * queued stake stays spendable until the round opens.
+   */
+  const handleTrenballBet = useCallback(
+    async (req: TrenballBetRequest): Promise<boolean> => {
+      if (!user) {
+        openAuth('login')
+        return false
+      }
+      if (phaseRef.current === 'betting') {
+        setBusy(true)
+        try {
+          return await submitTrenballBet(req)
+        } finally {
+          setBusy(false)
+        }
+      }
+      // Replace rather than append: one queued stake per pick, so a second tap
+      // on the same colour re-prices it instead of stacking a duplicate the
+      // engine would reject the moment the window opened.
+      trenballQueue.current = [...trenballQueue.current.filter((b) => b.pick !== req.pick), req]
+      setTrenballQueued(trenballQueue.current)
+      toast.info(`Queued ${req.pick} for the next round`)
+      return true
+    },
+    [openAuth, submitTrenballBet, user],
+  )
+
+  const cancelTrenballQueue = useCallback((pick: TrenballPick) => {
+    trenballQueue.current = trenballQueue.current.filter((b) => b.pick !== pick)
+    setTrenballQueued(trenballQueue.current)
+  }, [])
 
   /* ------------------------------------------------------ round transitions */
 
@@ -289,16 +323,28 @@ export function CrashGame(): ReactElement {
     if (previous === phase || phase !== 'betting') return
 
     const pending = queuedBet.current
-    if (!pending) return
-    queuedBet.current = null
-    setQueued(false)
-    setBusy(true)
-    void submitBet(pending)
-      .then((ok) => {
-        if (ok) toast.success('Queued bet is in')
-      })
-      .finally(() => setBusy(false))
-  }, [phase, submitBet])
+    const picks = trenballQueue.current
+
+    if (pending) {
+      queuedBet.current = null
+      setQueued(false)
+      setBusy(true)
+      void submitBet(pending)
+        .then((ok) => {
+          if (ok) toast.success('Queued bet is in')
+        })
+        .finally(() => setBusy(false))
+    }
+
+    if (picks.length > 0) {
+      trenballQueue.current = []
+      setTrenballQueued([])
+      setBusy(true)
+      // Sent together: the four picks are independent bets, and one that the
+      // engine rejects must not hold up the rest. Each reports its own failure.
+      void Promise.all(picks.map((pick) => submitTrenballBet(pick))).finally(() => setBusy(false))
+    }
+  }, [phase, submitBet, submitTrenballBet])
 
   /**
    * One settled outcome per round, handed to the autobet machine. Identity is
@@ -320,29 +366,37 @@ export function CrashGame(): ReactElement {
 
   /* ------------------------------------------------------------- derived UI */
 
-  /** Cash-outs to drop off the curve, oldest first — the chart keeps the newest. */
+  /**
+   * Cash-outs to drop off the curve, oldest first — the chart keeps the newest.
+   * The viewer's own is left out: it is pinned to the curve as `myCashout`
+   * instead, and a label that falls away from a point that stays would read as
+   * two different cash-outs.
+   */
   const cashouts = useMemo<CrashCashoutLabel[]>(() => {
     if (!state) return []
     return players
-      .filter((p) => p.cashedOutAt !== null)
+      .filter((p) => p.cashedOutAt !== null && p.username !== username)
       .sort((a, b) => (a.cashedOutAt ?? 0) - (b.cashedOutAt ?? 0))
       .map((p) => ({
         id: `${state.roundId}:${p.username}`,
         username: p.username,
         multiplier: p.cashedOutAt ?? 1,
       }))
-  }, [players, state])
+  }, [players, state, username])
 
-  const trenballTotals = useMemo(() => {
-    const source = state?.trenballTotals
-    if (!source) return EMPTY_TOTALS
-    const totals = { ...EMPTY_TOTALS }
-    for (const pick of TRENBALL_PICKS) {
-      const entry = source[pick]
-      if (entry) totals[pick] = entry
-    }
-    return totals
-  }, [state?.trenballTotals])
+  /**
+   * Where the viewer got out, marked on the curve for the rest of the round.
+   * Keyed on the three VALUES rather than on `me`, which is a fresh object on
+   * every stream tick: the chart is memoised, and a marker that changed identity
+   * ten times a second would re-render it for nothing.
+   */
+  const myCashout = useMemo<CrashOwnCashout | null>(
+    () =>
+      me && me.cashedOutAt !== null
+        ? { multiplier: me.cashedOutAt, payout: me.payout, currency: me.currency }
+        : null,
+    [me?.cashedOutAt, me?.payout, me?.currency], // eslint-disable-line react-hooks/exhaustive-deps
+  )
 
   /** Colour bets the panel can price — anything it cannot name is dropped. */
   const trenballRows = useMemo(
@@ -355,8 +409,14 @@ export function CrashGame(): ReactElement {
     [trenballBets],
   )
 
-  const trenball = tab === 'trenball'
-  const betMode = tab === 'auto' ? 'auto' : 'manual'
+  const trenball = mode === 'trenball'
+
+  /**
+   * The classic panel survives a switch to Trenball while a classic bet is
+   * riding: hiding it would take the cash out button with it and strand the
+   * stake. Everything below keys off this rather than off `trenball` alone.
+   */
+  const showClassic = !trenball || me !== null
 
   const myPicks = useMemo(
     () =>
@@ -367,6 +427,7 @@ export function CrashGame(): ReactElement {
         : [],
     [trenballRows, username],
   )
+
 
   return (
     <section className="flex flex-col gap-4">
@@ -395,14 +456,22 @@ export function CrashGame(): ReactElement {
                 crashPoint={state?.crashPoint ?? null}
                 countdownMs={countdownMs}
                 cashouts={cashouts}
+                myCashout={myCashout}
               />
             </div>
           </div>
 
+          {/*
+            Manual | Auto — how a classic bet is placed. It heads the panel
+            below, so it hides and returns with it.
+          */}
           <div
             role="tablist"
             aria-label="Bet mode"
-            className="flex border-t border-line-soft bg-surface/50"
+            className={cn(
+              'flex border-t border-line-soft bg-surface/50',
+              !showClassic && 'hidden',
+            )}
           >
             {BET_TABS.map((option) => {
               const active = tab === option.value
@@ -428,15 +497,14 @@ export function CrashGame(): ReactElement {
           </div>
 
           {/*
-            Hidden rather than unmounted on the Trenball tab: the autobet machine
-            and any queued bet live in this component's state, so tearing it down
-            would silently stop a running session. It also stays on screen while a
-            classic bet is riding — hiding it then would hide the cash out with it.
+            Hidden rather than unmounted under Trenball: the autobet machine and
+            any queued bet live in this component's state, so tearing it down
+            would silently stop a running session.
           */}
-          <div className={cn(trenball && me === null && 'hidden')}>
+          <div className={cn(!showClassic && 'hidden')}>
             <CrashControls
               phase={phase}
-              mode={betMode}
+              mode={tab}
               multiplier={state?.multiplier ?? 1}
               hasBet={me !== null}
               myBet={myBet}
@@ -450,12 +518,17 @@ export function CrashGame(): ReactElement {
           </div>
 
           {trenball && (
-            <div className="p-3">
+            /*
+              Carries the rule the Manual | Auto bar draws in classic mode, so
+              the board is still fenced off from the chart when that bar is not
+              there — and from the classic panel when a bet is still riding.
+            */
+            <div className="border-t border-line-soft p-3">
               <TrenballPanel
                 phase={phase}
                 myPicks={myPicks}
-                totals={trenballTotals}
-                bets={trenballRows}
+                queuedPicks={trenballQueued}
+                onCancelQueue={cancelTrenballQueue}
                 busy={busy}
                 onBet={handleTrenballBet}
               />
@@ -464,8 +537,20 @@ export function CrashGame(): ReactElement {
         </div>
 
         {/* The round's table, alongside the chart it belongs to. */}
-        <div className="lg:w-80 lg:shrink-0">
+        {/*
+          Wider at xl than at lg: Trenball lists bear and bull side by side, and
+          two columns of name + stake do not fit 20rem. It stays at 20rem on a
+          small laptop, where taking another 5rem would crush the chart instead.
+        */}
+        <div className="flex flex-col gap-2 lg:w-80 lg:shrink-0 xl:w-[25rem]">
+          {/*
+            The switch sits here, over the list, because that is where BC.Game
+            puts it — but it drives both halves of the board: pick Trenball and
+            the bet panel under the chart changes with this table.
+          */}
+          <Tabs options={CRASH_MODES} value={mode} onChange={setMode} label="Bet market" />
           <CrashPlayers
+            mode={mode}
             players={players}
             phase={phase}
             currentUsername={username}
@@ -498,12 +583,14 @@ const CrashStage = memo(function CrashStage({
   crashPoint,
   countdownMs,
   cashouts,
+  myCashout,
 }: {
   phase: Phase
   multiplier: number
   crashPoint: number | null
   countdownMs: number
   cashouts: CrashCashoutLabel[]
+  myCashout: CrashOwnCashout | null
 }): ReactElement {
   const live = useLiveMultiplier(phase, multiplier)
   return (
@@ -513,6 +600,7 @@ const CrashStage = memo(function CrashStage({
       crashPoint={crashPoint}
       countdownMs={countdownMs}
       cashouts={cashouts}
+      myCashout={myCashout}
     />
   )
 })
@@ -544,7 +632,16 @@ function useLiveMultiplier(phase: Phase, serverMultiplier: number): number {
       const { multiplier, at } = anchor.current
       const settled = timeToMultiplier(multiplier)
       const elapsed = Math.min(settled, settled + (performance.now() - at) - RENDER_LAG_MS)
-      const next = multiplierAt(Math.max(0, elapsed))
+      /*
+       * `rawMultiplierAt`, not the floored `multiplierAt`: this is a display
+       * value, never a settlement one, and the floor is what was making the
+       * first several seconds look stepped rather than smooth. Early in the
+       * curve a 0.01 tick takes ~150ms of real time — well under 60fps — so a
+       * floored value sits still for several frames and then jumps, and only
+       * stops being visible once the round is fast enough that ticks outrun
+       * the frame rate. The continuous curve has no such floor to wait on.
+       */
+      const next = rawMultiplierAt(Math.max(0, elapsed))
       // Monotonic by construction, and returning `prev` unchanged lets React
       // bail out of the re-render entirely on the frames that add nothing.
       setValue((prev) => (next > prev ? next : prev))

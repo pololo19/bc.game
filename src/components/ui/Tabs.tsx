@@ -8,17 +8,32 @@ interface Props<T extends string> {
   onChange: (value: T) => void
   className?: string
   size?: 'sm' | 'md'
+  /**
+   * Names the control for screen readers. Worth passing whenever the switch is
+   * not already sitting under a heading that explains it — a bare "Classic /
+   * Trenball" pair says nothing about what it changes.
+   */
+  label?: string
 }
 
-export function Tabs<T extends string>({ options, value, onChange, className, size = 'md' }: Props<T>) {
+export function Tabs<T extends string>({
+  options,
+  value,
+  onChange,
+  className,
+  size = 'md',
+  label,
+}: Props<T>) {
   return (
     <div
       role="tablist"
+      aria-label={label}
       className={cn('flex gap-1 rounded-lg bg-surface p-1', className)}
     >
       {options.map((option) => (
         <button
           key={option.value}
+          type="button"
           role="tab"
           aria-selected={value === option.value}
           onClick={() => onChange(option.value)}

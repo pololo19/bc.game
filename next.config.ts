@@ -2,6 +2,14 @@ import type { NextConfig } from 'next'
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  /*
+   * The Next dev tools badge sits at bottom-left by default, right on top of the
+   * sidebar's footer — the currency row and the theme toggle. Nothing about the
+   * app renders it, so it has to go from the config: `false` is the whole switch
+   * in 15.x (the old `buildActivity` / `appIsrStatus` flags are deprecated).
+   * Development only; a production build never showed it.
+   */
+  devIndicators: false,
   serverExternalPackages: ['@prisma/client'],
   experimental: {
     // Server Actions used for auth + settings mutations

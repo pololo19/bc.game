@@ -7,7 +7,6 @@ import {
   ChevronDown,
   ChevronRight,
   Crown,
-  Dices,
   Flame,
   Goal,
   HeartHandshake,
@@ -41,6 +40,13 @@ interface NavItem {
   icon: LucideIcon
   /** Promotes the row: label painted brand green + a pill on the right. */
   badge?: string
+  /**
+   * Marks the row that owns the Originals list. The games hang off Casino
+   * because they are what the casino *contains*, not a sibling category, so
+   * the row is both a destination and a disclosure. Exactly one row carries
+   * it — see the `item.games` branch in `Sidebar`.
+   */
+  games?: true
 }
 
 /** The head of an expandable section: the row that carries the chevron. */
@@ -73,9 +79,10 @@ interface NavSection extends DisclosureHead {
  * blocks in the same declarative list instead of being special-cased into the
  * JSX — the discriminated union means TS still checks each shape.
  *
- * `sections` and `originals` share one disclosure implementation and differ
- * only in where their children come from (a literal list vs. the GAMES
- * registry) and in what the 4rem rail does with them — see `Disclosure`.
+ * Both kinds share one disclosure implementation: the Casino row and the three
+ * verticals all expand through `Disclosure`, differing only in where their
+ * children come from (the GAMES registry vs. a literal list) and in what
+ * stands in for them on the 4rem rail — see `Disclosure`.
  *
  * Every href below is a real route — the casino pages that were already here
  * plus the five the three verticals ship (`/sports`, `/sports/bets`,
@@ -85,7 +92,6 @@ interface NavSection extends DisclosureHead {
 type NavGroup =
   | { id: string; kind: 'links'; items: NavItem[] }
   | { id: string; kind: 'sections'; sections: NavSection[] }
-  | ({ kind: 'originals' } & DisclosureHead)
 
 const GROUPS: NavGroup[] = [
   {
@@ -93,7 +99,7 @@ const GROUPS: NavGroup[] = [
     kind: 'links',
     items: [
       { href: '/', label: 'Lobby', icon: Flame },
-      { href: '/casino', label: 'Casino', icon: LayoutGrid },
+      { href: '/casino', label: 'Casino', icon: LayoutGrid, games: true },
       { href: '/leaderboard', label: 'Leaderboard', icon: Trophy },
     ],
   },
@@ -130,7 +136,6 @@ const GROUPS: NavGroup[] = [
       },
     ],
   },
-  { id: 'originals', kind: 'originals', label: 'Originals', icon: Dices },
   {
     id: 'account',
     kind: 'links',
@@ -143,6 +148,13 @@ const GROUPS: NavGroup[] = [
     ],
   },
 ]
+
+/**
+ * The Casino row's disclosure id. A `NavSection` carries its own `id`, but the
+ * Casino row is a `NavItem` — a link first — so the key its open/closed state
+ * is stored under is named once here instead of as a literal in three places.
+ */
+const CASINO_SECTION = 'casino'
 
 /* -------------------------------------------------------------------------- */
 /*  Shared row styling                                                         */
@@ -311,32 +323,28 @@ function SubRow({
 
 /**
  * The one expandable-section mechanism in this file: header row, rotating
- * chevron, and the nested list. Callers pass the child rows, so Sports,
- * Predictions, Lottery and Originals all run through this rather than four
- * copies of the same markup.
+ * chevron, and the nested list. Callers pass the child rows, so Casino, Sports,
+ * Predictions and Lottery all run through this rather than four copies of the
+ * same markup.
  *
- * `keepChildrenOnRail` is the single behavioural difference between them:
- *  - `true` (Originals) — the disclosure button hides on the 4rem rail and the
- *    children stay, promoted to top-level icons. That only works because every
- *    game has its own distinct glyph.
- *  - `false` (the verticals) — children are generic words like "My Bets" that
- *    would be indistinguishable, and duplicated, as bare icons, so the caller
- *    drops the whole disclosure on the rail and renders the parent as one link
- *    instead.
+ * It has no rail form: 4rem fits no nested list and no chevron, so the whole
+ * thing hides at `lg` when collapsed and each caller renders its own stand-in
+ * there — Casino a link plus the games promoted to top-level icons (every game
+ * has a distinct glyph), the verticals a single icon pointing at their primary
+ * child (theirs are generic words like "My Bets" that would be indistinguishable
+ * as bare icons). Both stand-ins are chosen in JS; see the `rail` branches.
  */
 function Disclosure({
   head,
   open,
   onToggle,
   collapsed,
-  keepChildrenOnRail,
   children,
 }: {
   head: DisclosureHead
   open: boolean
   onToggle: () => void
   collapsed: boolean
-  keepChildrenOnRail: boolean
   children: ReactNode
 }): ReactElement {
   const listId = `${head.id}-list`
@@ -371,18 +379,14 @@ function Disclosure({
       </button>
 
       {/*
-       * Three states in one class list: closed → hidden everywhere; closed *and*
-       * collapsed → still shown on the rail, where the disclosure that would
-       * reopen it does not exist; open → shown. The rail clause applies only to
-       * lists that survive the rail at all.
+       * The `lg:hidden` matches the header's, so the disclosure vanishes as a
+       * unit on the rail rather than leaving an indented orphan list behind it.
+       * It also covers the pre-hydration frame, where `rail` is still false and
+       * this renders even for a collapsed desktop session.
        */}
       <ul
         id={listId}
-        className={cn(
-          'space-y-0.5',
-          !open && 'hidden',
-          !open && keepChildrenOnRail && collapsed && 'lg:block',
-        )}
+        className={cn('space-y-0.5', !open && 'hidden', collapsed && 'lg:hidden')}
       >
         {children}
       </ul>
@@ -442,7 +446,7 @@ export function Sidebar({ open, onClose, collapsed, onToggleCollapse }: Props) {
   const currency = useSession((s) => s.currency)
   /**
    * Only sections the user has actually clicked land here; everything else
-   * falls back to a computed default (Originals open, a vertical open when the
+   * falls back to a computed default (Casino open, a vertical open when the
    * current route is inside it). Storing overrides rather than the full state
    * means a section auto-opens when you navigate into it, and *stays* how you
    * last put it once you have expressed a preference. Derived from `pathname`
@@ -482,7 +486,11 @@ export function Sidebar({ open, onClose, collapsed, onToggleCollapse }: Props) {
 
       <aside
         className={cn(
-          'fixed inset-y-0 left-0 z-40 flex w-60 shrink-0 flex-col border-r border-line-soft bg-base shadow-2xl transition-[width,transform] duration-200',
+          // `dark-rail` (globals.css) pins every --color-* token this subtree
+          // reads to its dark values, so the rail stays this shade under the
+          // light theme too — see the comment on that rule for why a class
+          // does the job here instead of a repainted `bg-base`.
+          'dark-rail fixed inset-y-0 left-0 z-40 flex w-60 shrink-0 flex-col border-r border-line-soft bg-base shadow-2xl transition-[width,transform] duration-200',
           'lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0 lg:shadow-none',
           open ? 'translate-x-0' : '-translate-x-full',
           collapsed && 'lg:w-16',
@@ -492,7 +500,7 @@ export function Sidebar({ open, onClose, collapsed, onToggleCollapse }: Props) {
         {/*  Header                                                          */}
         {/* ---------------------------------------------------------------- */}
         <div
-          className={cn('flex h-14 items-center gap-2 px-3', collapsed && 'lg:justify-center lg:px-2')}
+          className={cn('flex h-header items-center gap-2 px-3', collapsed && 'lg:justify-center lg:px-2')}
         >
           {/*
            * The fold button lives at the TOP of the sidebar and is the first
@@ -571,30 +579,97 @@ export function Sidebar({ open, onClose, collapsed, onToggleCollapse }: Props) {
           </div>
         )}
 
-        {/* ---------------------------------------------------------------- */}
-        {/*  Grouped nav cards                                               */}
-        {/* ---------------------------------------------------------------- */}
-        <nav
-          aria-label="Main"
-          className={cn(
-            'flex-1 space-y-2 overflow-x-hidden overflow-y-auto px-3 pb-4',
-            collapsed && 'lg:px-2',
-          )}
-        >
-          {GROUPS.map((group) => {
-            if (group.kind === 'links') {
-              return (
-                <ul key={group.id} className={CARD}>
-                  {group.items.map((item) => (
-                    <li key={item.href}>
-                      <NavRow item={item} active={pathname === item.href} ctx={ctx} />
-                    </li>
-                  ))}
-                </ul>
-              )
-            }
+        {/*
+          ONE SCROLLER for the nav and the footer together. The footer used to
+          sit outside it, next to a `flex-1` nav, which pinned it to the bottom
+          of a full-height aside — language, currency and the theme toggle stayed
+          on screen however far the games list scrolled. Inside the scroller they
+          scroll with it, and they are still the last thing in the column.
 
-            if (group.kind === 'sections') {
+          The brand row deliberately stays OUT of this: it is the sidebar's half
+          of the header band, and it has to hold that line as the list moves.
+        */}
+        <div className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto">
+          {/* ---------------------------------------------------------------- */}
+          {/*  Grouped nav cards                                               */}
+          {/* ---------------------------------------------------------------- */}
+          <nav
+            aria-label="Main"
+            className={cn('space-y-2 px-3 pb-4', collapsed && 'lg:px-2')}
+          >
+            {GROUPS.map((group) => {
+              if (group.kind === 'links') {
+                return (
+                  <ul key={group.id} className={CARD}>
+                    {group.items.map((item) => {
+                      if (!item.games) {
+                        return (
+                          <li key={item.href}>
+                            <NavRow item={item} active={pathname === item.href} ctx={ctx} />
+                          </li>
+                        )
+                      }
+
+                      /*
+                       * The row that owns the Originals: the games are nested
+                       * under Casino rather than given a card of their own, so
+                       * the casino's contents sit where the casino does.
+                       */
+                      const games = GAMES.map((game) => (
+                        <li key={game.slug}>
+                          <GameRow
+                            game={game}
+                            active={pathname === `/game/${game.slug}`}
+                            ctx={ctx}
+                          />
+                        </li>
+                      ))
+
+                      /*
+                       * The rail has no disclosure, so the row falls back to the
+                       * plain link it is in the model and the games stay beneath
+                       * it as top-level icons — each one's glyph identifies it.
+                       */
+                      if (rail) {
+                        return (
+                          <li key={item.href} className="space-y-0.5">
+                            <NavRow item={item} active={pathname === item.href} ctx={ctx} />
+                            <ul className="space-y-0.5">{games}</ul>
+                          </li>
+                        )
+                      }
+
+                      const open = isOpen(CASINO_SECTION, true)
+
+                      return (
+                        <li key={item.href} className="space-y-0.5">
+                          <Disclosure
+                            head={{ id: CASINO_SECTION, label: item.label, icon: item.icon }}
+                            open={open}
+                            onToggle={() => toggleSection(CASINO_SECTION, open)}
+                            collapsed={collapsed}
+                          >
+                            {/*
+                             * The head toggles rather than navigates, so the
+                             * lobby at `item.href` keeps a row of its own — the
+                             * same shape as Sports' "All Events".
+                             */}
+                            <li>
+                              <SubRow
+                                child={{ href: item.href, label: 'All Games' }}
+                                active={pathname === item.href}
+                                onNavigate={onClose}
+                              />
+                            </li>
+                            {games}
+                          </Disclosure>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )
+              }
+
               return (
                 <div key={group.id} className={CARD}>
                   {group.sections.map((section) => {
@@ -634,7 +709,6 @@ export function Sidebar({ open, onClose, collapsed, onToggleCollapse }: Props) {
                         open={open}
                         onToggle={() => toggleSection(section.id, open)}
                         collapsed={collapsed}
-                        keepChildrenOnRail={false}
                       >
                         {section.children.map((child) => (
                           <li key={child.href}>
@@ -650,105 +724,86 @@ export function Sidebar({ open, onClose, collapsed, onToggleCollapse }: Props) {
                   })}
                 </div>
               )
-            }
+            })}
+          </nav>
 
-            const originalsOpen = isOpen(group.id, true)
+          {/* ---------------------------------------------------------------- */}
+          {/*  Footer: language · currency · theme                             */}
+          {/* ---------------------------------------------------------------- */}
+          <div
+            className={cn(
+              'mt-auto space-y-1 border-t border-line-soft p-3',
+              collapsed && 'lg:px-2',
+            )}
+          >
+            {/*
+             * Display-only for now: there is no i18n layer, so this is a real
+             * <button> that deliberately does nothing rather than a link to a
+             * route that does not exist. `aria-disabled` (not `disabled`) keeps
+             * it reachable by keyboard so its state is discoverable, and the
+             * static styling — no hover, default cursor — makes the inertness
+             * visible rather than a surprise on click.
+             */}
+            <Tooltip label="English — language options coming soon" disabled={!rail}>
+              <button
+                type="button"
+                aria-disabled="true"
+                className={cn(
+                  'flex w-full cursor-default items-center gap-3 rounded-lg px-2.5 py-2 text-sm font-medium text-muted',
+                  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
+                  collapsed && 'lg:justify-center lg:px-0',
+                )}
+              >
+                <FlagIcon code="en" className={cn('size-5 shrink-0', collapsed && 'lg:size-6')} />
+                <span className={labelClasses(collapsed)}>English</span>
+                <ChevronRight
+                  className={cn('size-4 shrink-0 text-faint', collapsed && 'lg:hidden')}
+                  aria-hidden
+                />
+                <span className="sr-only">(language options coming soon)</span>
+              </button>
+            </Tooltip>
 
-            return (
-              <div key={group.id} className={CARD}>
-                <Disclosure
-                  head={group}
-                  open={originalsOpen}
-                  onToggle={() => toggleSection(group.id, originalsOpen)}
-                  collapsed={collapsed}
-                  keepChildrenOnRail
-                >
-                  {GAMES.map((game) => (
-                    <li key={game.slug}>
-                      <GameRow game={game} active={pathname === `/game/${game.slug}`} ctx={ctx} />
-                    </li>
-                  ))}
-                </Disclosure>
-              </div>
-            )
-          })}
-        </nav>
+            {/* The picker itself lives in the TopBar and on /wallet; this reflects it. */}
+            <Tooltip label={`${currency} — open wallet`} disabled={!rail}>
+              <Link
+                href="/wallet"
+                onClick={onClose}
+                className={cn(
+                  'flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm font-medium text-muted transition-colors',
+                  'hover:bg-elevated/60 hover:text-ink',
+                  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
+                  collapsed && 'lg:justify-center lg:px-0',
+                )}
+              >
+                <CoinIcon
+                  code={currency}
+                  className={cn('size-5 shrink-0', collapsed && 'lg:size-6')}
+                />
+                <span className={labelClasses(collapsed)}>{currency}</span>
+                <ChevronRight
+                  className={cn('size-4 shrink-0 text-faint', collapsed && 'lg:hidden')}
+                  aria-hidden
+                />
+              </Link>
+            </Tooltip>
 
-        {/* ---------------------------------------------------------------- */}
-        {/*  Footer: language · currency · theme                             */}
-        {/* ---------------------------------------------------------------- */}
-        <div
-          className={cn(
-            'space-y-1 border-t border-line-soft p-3',
-            collapsed && 'lg:px-2',
-          )}
-        >
-          {/*
-           * Display-only for now: there is no i18n layer, so this is a real
-           * <button> that deliberately does nothing rather than a link to a
-           * route that does not exist. `aria-disabled` (not `disabled`) keeps
-           * it reachable by keyboard so its state is discoverable, and the
-           * static styling — no hover, default cursor — makes the inertness
-           * visible rather than a surprise on click.
-           */}
-          <Tooltip label="English — language options coming soon" disabled={!rail}>
-            <button
-              type="button"
-              aria-disabled="true"
-              className={cn(
-                'flex w-full cursor-default items-center gap-3 rounded-lg px-2.5 py-2 text-sm font-medium text-muted',
-                'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
-                collapsed && 'lg:justify-center lg:px-0',
-              )}
-            >
-              <FlagIcon code="en" className={cn('size-5 shrink-0', collapsed && 'lg:size-6')} />
-              <span className={labelClasses(collapsed)}>English</span>
-              <ChevronRight
-                className={cn('size-4 shrink-0 text-faint', collapsed && 'lg:hidden')}
-                aria-hidden
-              />
-              <span className="sr-only">(language options coming soon)</span>
-            </button>
-          </Tooltip>
+            {/*
+             * Segmented control when expanded, single square button on the rail.
+             * It takes `rail`, not `collapsed`: ThemeToggle picks its form in JS
+             * rather than with an `lg:` variant, so raw `collapsed` would drop a
+             * 32px square into the full-width mobile drawer.
+             */}
+            <div className={cn('pt-1', collapsed && 'lg:flex lg:justify-center')}>
+              <ThemeToggle collapsed={rail} />
+            </div>
 
-          {/* The picker itself lives in the TopBar and on /wallet; this reflects it. */}
-          <Tooltip label={`${currency} — open wallet`} disabled={!rail}>
-            <Link
-              href="/wallet"
-              onClick={onClose}
-              className={cn(
-                'flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm font-medium text-muted transition-colors',
-                'hover:bg-elevated/60 hover:text-ink',
-                'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
-                collapsed && 'lg:justify-center lg:px-0',
-              )}
-            >
-              <CoinIcon
-                code={currency}
-                className={cn('size-5 shrink-0', collapsed && 'lg:size-6')}
-              />
-              <span className={labelClasses(collapsed)}>{currency}</span>
-              <ChevronRight
-                className={cn('size-4 shrink-0 text-faint', collapsed && 'lg:hidden')}
-                aria-hidden
-              />
-            </Link>
-          </Tooltip>
-
-          {/*
-           * Segmented control when expanded, single square button on the rail.
-           * It takes `rail`, not `collapsed`: ThemeToggle picks its form in JS
-           * rather than with an `lg:` variant, so raw `collapsed` would drop a
-           * 32px square into the full-width mobile drawer.
-           */}
-          <div className={cn('pt-1', collapsed && 'lg:flex lg:justify-center')}>
-            <ThemeToggle collapsed={rail} />
+            <p className={cn('px-1 pt-1 text-[10px] leading-relaxed text-faint', collapsed && 'lg:hidden')}>
+              Play-money demo. 18+. Gamble responsibly.
+            </p>
           </div>
-
-          <p className={cn('px-1 pt-1 text-[10px] leading-relaxed text-faint', collapsed && 'lg:hidden')}>
-            Play-money demo. 18+. Gamble responsibly.
-          </p>
         </div>
+
       </aside>
     </>
   )

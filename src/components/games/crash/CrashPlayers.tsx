@@ -1,9 +1,17 @@
 'use client'
 
 import { useMemo, useState, type ReactElement } from 'react'
+import { Users } from 'lucide-react'
 import { CoinIcon } from '@/components/art/Icons'
+import type { CrashMode } from './mode'
 import { CURRENCIES, formatUsd, fromMinor, isCurrency, toMinor, toUsdMinor } from '@/lib/currencies'
-import { isTrenballPick, trenballDisplayMultiplier, type TrenballPick } from '@/lib/games/trenball'
+import {
+  TRENBALL_PICK_SIDE,
+  TRENBALL_SIDES,
+  isTrenballPick,
+  type TrenballPick,
+  type TrenballSide,
+} from '@/lib/games/trenball'
 import { cn, formatMultiplier } from '@/lib/utils'
 
 export interface CrashPlayerRow {
@@ -42,14 +50,18 @@ export interface CrashTrenballRow {
 }
 
 interface Props {
+  /**
+   * Which market to list. Controlled by `CrashGame`, because the same switch
+   * also changes the bet board under the chart — a tab bar of this list's own
+   * could put the two out of step. See `./mode`.
+   */
+  mode: CrashMode
   players: CrashPlayerRow[]
   phase: 'betting' | 'running' | 'crashed'
   currentUsername?: string
   /** Trenball side bets on this round. Optional, so existing call sites still compile. */
   trenball?: CrashTrenballRow[]
 }
-
-type Tab = 'classic' | 'trenball'
 
 /** Rows rendered before "Show More" is pressed. */
 const COLLAPSED_ROWS = 12
@@ -64,21 +76,21 @@ const HIDDEN_NAME = 'Hidden'
 const NO_TRENBALL: CrashTrenballRow[] = []
 
 /**
- * Chip colours per pick, from the semantic palette: red/green take the loss/win
- * tokens, moon the violet accent, and crash the gold one — it is the 49.99x
- * long shot, not a loss, so `text-danger` would read wrong. Multipliers are never
- * written out here; `trenballDisplayMultiplier` derives them from the house edge.
+ * Which pick a row backed, shown as a bullet before the name. Red/green take the
+ * loss/win tokens, moon the violet accent, and crash the gold one — it is the
+ * 49.99x long shot, not a loss, so `bg-danger` would read wrong.
  */
-const PICK_STYLE: Record<TrenballPick, { label: string; chip: string }> = {
-  crash: { label: 'Crash', chip: 'bg-gold/15 text-gold' },
-  red: { label: 'Red', chip: 'bg-danger/15 text-danger' },
-  green: { label: 'Green', chip: 'bg-brand/15 text-brand' },
-  moon: { label: 'Moon', chip: 'bg-violet/15 text-violet' },
+const PICK_STYLE: Record<TrenballPick, { label: string; dot: string }> = {
+  crash: { label: 'Crash', dot: 'bg-gold' },
+  red: { label: 'Red', dot: 'bg-danger' },
+  green: { label: 'Green', dot: 'bg-brand' },
+  moon: { label: 'Moon', dot: 'bg-violet' },
 }
 
-const TAB_IDS: Record<Tab, { tab: string; panel: string }> = {
-  classic: { tab: 'crash-tab-classic', panel: 'crash-panel-classic' },
-  trenball: { tab: 'crash-tab-trenball', panel: 'crash-panel-trenball' },
+/** Side tone: the bar, and nothing else, is painted with it. */
+const SIDE_TONE: Record<TrenballSide, { label: string; bar: string; text: string }> = {
+  bear: { label: 'Bear', bar: 'from-danger/30 to-danger/10', text: 'text-danger' },
+  bull: { label: 'Bull', bar: 'from-brand/30 to-brand/10', text: 'text-brand' },
 }
 
 /**
@@ -160,36 +172,39 @@ function sortByWager<T extends { currency: string; wager: string }>(
 }
 
 export function CrashPlayers({
+  mode,
   players,
   phase,
   currentUsername,
   trenball = NO_TRENBALL,
 }: Props): ReactElement {
-  const [tab, setTab] = useState<Tab>('classic')
-  const [expanded, setExpanded] = useState(false)
+  /**
+   * "Show More" belongs to the list it was opened on, so what is stored is WHICH
+   * list is expanded, not a bare boolean. Switching market therefore collapses
+   * the one you arrive at, and does it during render — no effect to reset.
+   */
+  const [expandedMode, setExpandedMode] = useState<CrashMode | null>(null)
+  const expanded = expandedMode === mode
 
   const crashed = phase === 'crashed'
+  const heading = mode === 'classic' ? 'Classic' : 'Trenball'
 
   const cashedOutCount = useMemo(
     () => players.reduce((n, p) => (p.cashedOutAt !== null ? n + 1 : n), 0),
     [players],
   )
 
-  /** Winning Trenball picks. Only meaningful once the round has crashed. */
-  const wonCount = useMemo(() => trenball.reduce((n, b) => (b.won ? n + 1 : n), 0), [trenball])
-
   const classicTotals = useMemo(() => computeTotals(players), [players])
   const trenballTotals = useMemo(() => computeTotals(trenball), [trenball])
-  const totals = tab === 'classic' ? classicTotals : trenballTotals
+  const totals = mode === 'classic' ? classicTotals : trenballTotals
 
   const totalTitle = useMemo(() => {
-    const heading = tab === 'classic' ? 'Classic' : 'Trenball'
     if (totals.byCurrency.length === 0) return `No ${heading} stake in this round yet`
 
     const lines = totals.byCurrency.map((t) => `${fromMinor(t.minor, t.code)} ${t.code}`)
-    // Both modes stake the same round, so name the other one rather than let the
-    // headline read as the whole round's money when it is only one tab's.
-    const other = tab === 'classic' ? trenballTotals : classicTotals
+    // Both markets stake the same round, so name the other one rather than let
+    // the headline read as the whole round's money when it is only one list's.
+    const other = mode === 'classic' ? trenballTotals : classicTotals
     const roundLine =
       other.byCurrency.length > 0
         ? `\nRound total across both modes: ≈ ${formatUsd(totals.usdMinor + other.usdMinor)}`
@@ -198,7 +213,7 @@ export function CrashPlayers({
       totals.skipped > 0 ? `\n${totals.skipped} bet(s) omitted: unrecognised amount` : ''
 
     return `Exact ${heading} totals this round:\n${lines.join('\n')}\n\nUSD figure is indicative only, converted at reference rates.${roundLine}${note}`
-  }, [tab, totals, classicTotals, trenballTotals])
+  }, [heading, mode, totals, classicTotals, trenballTotals])
 
   const sortedPlayers = useMemo(
     () => sortByWager(players, (a, b) => a.username.localeCompare(b.username)),
@@ -216,55 +231,77 @@ export function CrashPlayers({
     [trenball],
   )
 
-  const rowCount = tab === 'classic' ? sortedPlayers.length : sortedTrenball.length
-  const hidden = Math.max(0, rowCount - COLLAPSED_ROWS)
+  /**
+   * Trenball splits by SIDE, so the collapse does too: each column shows its own
+   * first `COLLAPSED_ROWS`, and "Show More" counts what both are holding back.
+   * Collapsing the combined list instead would let a busy bull side push every
+   * bear bet out of sight.
+   */
+  const bySide = useMemo(() => {
+    const columns: Record<TrenballSide, CrashTrenballRow[]> = { bear: [], bull: [] }
+    for (const bet of sortedTrenball) {
+      // An unrecognised pick has no side to file under; it is already excluded
+      // from the picks the board can price, so it drops out here too.
+      if (isTrenballPick(bet.pick)) columns[TRENBALL_PICK_SIDE[bet.pick]].push(bet)
+    }
+    return columns
+  }, [sortedTrenball])
+
+  const visibleBySide = useMemo(
+    () => ({
+      bear: expanded ? bySide.bear : bySide.bear.slice(0, COLLAPSED_ROWS),
+      bull: expanded ? bySide.bull : bySide.bull.slice(0, COLLAPSED_ROWS),
+    }),
+    [bySide, expanded],
+  )
+
+  const sideTotals = useMemo(
+    () => ({ bear: computeTotals(bySide.bear), bull: computeTotals(bySide.bull) }),
+    [bySide],
+  )
+
+  const hidden =
+    mode === 'classic'
+      ? Math.max(0, sortedPlayers.length - COLLAPSED_ROWS)
+      : Math.max(0, bySide.bear.length - COLLAPSED_ROWS) +
+        Math.max(0, bySide.bull.length - COLLAPSED_ROWS)
+
   const visiblePlayers = expanded ? sortedPlayers : sortedPlayers.slice(0, COLLAPSED_ROWS)
-  const visibleTrenball = expanded ? sortedTrenball : sortedTrenball.slice(0, COLLAPSED_ROWS)
 
-  /** "Show More" belongs to the list it was opened on, so collapse when switching. */
-  function selectTab(next: Tab): void {
-    setTab(next)
-    setExpanded(false)
-  }
-
-  // Classic counts cash-outs; Trenball settles all at once on the crash point, so
-  // before the bust there is no fraction to show — just how many bets are riding.
-  const counts =
-    tab === 'classic'
-      ? { text: `${cashedOutCount}/${players.length}`, title: 'Cashed out this round' }
-      : crashed
-        ? { text: `${wonCount}/${trenball.length}`, title: 'Winning picks, settled on the crash point' }
-        : { text: `${trenball.length}`, title: 'Trenball picks settle when the round crashes' }
-
-  const ids = TAB_IDS[tab]
+  const counts = { text: `${cashedOutCount}/${players.length}`, title: 'Cashed out this round' }
 
   return (
-    <section className="panel flex flex-col overflow-hidden">
-      {/* Classic | Trenball ------------------------------------------------ */}
-      <div role="tablist" aria-label="Bet mode" className="flex gap-4 border-b border-line-soft px-4">
-        <ModeTab
-          mode="classic"
-          label="Classic"
-          count={players.length}
-          selected={tab === 'classic'}
-          onSelect={selectTab}
-        />
-        <ModeTab
-          mode="trenball"
-          label="Trenball"
-          count={trenball.length}
-          selected={tab === 'trenball'}
-          onSelect={selectTab}
-        />
-      </div>
-
-      <div
-        role="tabpanel"
-        id={ids.panel}
-        aria-labelledby={ids.tab}
-        className="flex min-h-0 flex-col"
-      >
-        {/* Header ---------------------------------------------------------- */}
+    /*
+      No tab bar of its own: which market this lists is `mode`, and the control
+      that sets it sits above this panel in `CrashGame`, where it also switches
+      the bet board. The label carries the market name for screen readers, which
+      is what that bar used to do.
+    */
+    <section
+      aria-label={`${heading} bets in this round`}
+      className="panel flex flex-col overflow-hidden lg:min-h-0 lg:flex-1"
+    >
+      <div className="flex min-h-0 flex-col lg:flex-1">
+        {/*
+          Header --------------------------------------------------------------
+          Trenball gets the two side bars instead of one headline: a single
+          "N players / $X" total says nothing about the thing that actually
+          matters here, which is how the money is split between them.
+        */}
+        {mode === 'trenball' ? (
+          <div className="border-b border-line-soft p-3">
+            <div className="grid grid-cols-2 gap-2">
+              {TRENBALL_SIDES.map((side) => (
+                <SideTotal
+                  key={side}
+                  side={side}
+                  count={bySide[side].length}
+                  usdMinor={sideTotals[side].usdMinor}
+                />
+              ))}
+            </div>
+          </div>
+        ) : (
         <header className="flex items-center justify-between gap-3 border-b border-line-soft px-4 py-2.5">
           <div className="flex min-w-0 items-center gap-2">
             <span
@@ -289,10 +326,16 @@ export function CrashPlayers({
             <span className="sr-only"> total staked, approximate</span>
           </span>
         </header>
+        )}
 
-        {/* Table ----------------------------------------------------------- */}
-        <div className="max-h-80 min-h-0 overflow-y-auto">
-          {tab === 'classic' ? (
+        {/*
+          Table -------------------------------------------------------------
+          Capped in viewport units rather than a fixed height: this list runs
+          the length of the board beside it, so the room it should take is set
+          by the screen, not by a row count. Same idiom as CrashHistory.
+        */}
+        <div className="max-h-[60vh] min-h-0 overflow-y-auto lg:max-h-none lg:flex-1">
+          {mode === 'classic' ? (
             <table className="w-full text-sm">
               <caption className="sr-only">Classic bets in the current crash round</caption>
               <thead>
@@ -381,91 +424,23 @@ export function CrashPlayers({
               </tbody>
             </table>
           ) : (
-            <table className="w-full text-sm">
-              <caption className="sr-only">Trenball colour bets in the current crash round</caption>
-              <thead>
-                <tr className="text-left text-xs text-faint">
-                  <th scope="col" className="bg-panel sticky top-0 px-4 py-2 font-medium">
-                    Player
-                  </th>
-                  <th scope="col" className="bg-panel sticky top-0 px-4 py-2 font-medium">
-                    Pick
-                  </th>
-                  <th scope="col" className="bg-panel sticky top-0 px-4 py-2 font-medium">
-                    Payout
-                  </th>
-                  <th scope="col" className="bg-panel sticky top-0 px-4 py-2 text-right font-medium">
-                    Amount
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {visibleTrenball.length === 0 && (
-                  <tr>
-                    <td colSpan={4} className="px-4 py-10 text-center text-xs text-faint">
-                      No Trenball bets in this round yet.
-                    </td>
-                  </tr>
-                )}
-
-                {visibleTrenball.map((b) => {
-                  const isMe = currentUsername !== undefined && b.username === currentUsername
-                  // `won` is only settled once the round has crashed; before that a
-                  // Trenball bet is neither won nor lost.
-                  const lost = crashed && !b.won
-
-                  return (
-                    <tr
-                      /* The engine keys Trenball bets by (user, pick), so the pair is
-                         unique within a round even when one player backs several. */
-                      key={`${b.username}:${b.pick}`}
-                      className={cn(
-                        'border-t border-line-soft/60',
-                        isMe ? 'bg-brand/10' : 'hover:bg-elevated/40',
-                      )}
-                    >
-                      <td className="max-w-40 truncate px-4 py-2.5">
-                        <PlayerName username={b.username} anonymous={b.anonymous} isMe={isMe} />
-                      </td>
-
-                      <td className="px-4 py-2.5">
-                        <PickChip pick={b.pick} />
-                      </td>
-
-                      <td className="tabular px-4 py-2.5 font-medium">
-                        {!crashed ? (
-                          <span className="text-faint" title="Settles when the round crashes">
-                            —
-                          </span>
-                        ) : b.won ? (
-                          <span className="text-brand" title={`Won ${b.payout} ${b.currency}`}>
-                            +{b.payout}
-                            <span className="sr-only"> {b.currency}</span>
-                          </span>
-                        ) : (
-                          <span className="text-faint" title="This pick did not land">
-                            0
-                          </span>
-                        )}
-                      </td>
-
-                      <td className="tabular px-4 py-2.5 text-right">
-                        <span
-                          className={cn(
-                            'inline-flex items-center justify-end gap-1.5',
-                            lost ? 'text-faint' : 'text-muted',
-                          )}
-                        >
-                          {b.wager}
-                          <CoinIcon code={b.currency} className="size-4" />
-                          <span className="sr-only">{b.currency}</span>
-                        </span>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
+            /*
+              TRENBALL — two columns, bear and bull, the way the market itself
+              splits. A player backs a SIDE, so a single flat table of four
+              picks made you do the grouping in your head; this puts each bet
+              under the half it is betting on and totals the two above.
+            */
+            <div className="grid grid-cols-2 gap-2 px-3 pb-2">
+              {TRENBALL_SIDES.map((side) => (
+                <SideColumn
+                  key={side}
+                  side={side}
+                  rows={visibleBySide[side]}
+                  crashed={crashed}
+                  currentUsername={currentUsername}
+                />
+              ))}
+            </div>
           )}
         </div>
 
@@ -473,7 +448,7 @@ export function CrashPlayers({
         {hidden > 0 && (
           <button
             type="button"
-            onClick={() => setExpanded((v) => !v)}
+            onClick={() => setExpandedMode(expanded ? null : mode)}
             aria-expanded={expanded}
             className="border-t border-line-soft py-2.5 text-xs font-semibold text-muted transition-colors hover:bg-elevated/40 hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"
           >
@@ -488,48 +463,6 @@ export function CrashPlayers({
 /* -------------------------------------------------------------------------- */
 /*  Pieces                                                                      */
 /* -------------------------------------------------------------------------- */
-
-function ModeTab({
-  mode,
-  label,
-  count,
-  selected,
-  onSelect,
-}: {
-  mode: Tab
-  label: string
-  count: number
-  selected: boolean
-  onSelect: (mode: Tab) => void
-}): ReactElement {
-  const ids = TAB_IDS[mode]
-  return (
-    <button
-      type="button"
-      role="tab"
-      id={ids.tab}
-      aria-selected={selected}
-      aria-controls={ids.panel}
-      onClick={() => onSelect(mode)}
-      className={cn(
-        'relative -mb-px flex items-center gap-1.5 border-b-2 py-3 text-sm transition-colors',
-        selected
-          ? 'border-brand font-semibold text-ink'
-          : 'border-transparent font-medium text-muted hover:text-ink',
-      )}
-    >
-      {label}
-      <span
-        className={cn(
-          'tabular rounded-full px-1.5 py-0.5 text-[11px] font-semibold',
-          selected ? 'bg-brand/15 text-brand' : 'bg-elevated text-faint',
-        )}
-      >
-        {count}
-      </span>
-    </button>
-  )
-}
 
 /**
  * The feed may withhold a name. "Hidden" replaces it, but the row still highlights
@@ -563,23 +496,129 @@ function PlayerName({
   )
 }
 
-function PickChip({ pick }: { pick: string }): ReactElement {
-  if (!isTrenballPick(pick)) {
-    // A pick this build does not know about still renders, just without a colour.
-    return (
-      <span className="bg-elevated inline-flex rounded px-1.5 py-0.5 text-[11px] font-semibold text-muted">
-        {pick}
-      </span>
-    )
-  }
-
-  const { label, chip } = PICK_STYLE[pick]
+/** One side's headline: who is on it, and for how much. */
+function SideTotal({
+  side,
+  count,
+  usdMinor,
+}: {
+  side: TrenballSide
+  count: number
+  usdMinor: bigint
+}): ReactElement {
+  const tone = SIDE_TONE[side]
   return (
-    <span
-      title={`${label} pays ${trenballDisplayMultiplier(pick)}x`}
-      className={cn('inline-flex rounded px-1.5 py-0.5 text-[11px] font-semibold', chip)}
+    <div
+      className={cn(
+        'flex items-center justify-between gap-2 rounded-lg bg-gradient-to-r px-2.5 py-1.5',
+        tone.bar,
+      )}
     >
-      {label}
-    </span>
+      <span className={cn('tabular flex items-center gap-1.5 text-xs font-semibold', tone.text)}>
+        <Users className="size-3.5" aria-hidden />
+        {count}
+        <span className="sr-only"> bets on the {tone.label.toLowerCase()} side</span>
+      </span>
+      <span
+        className={cn('tabular text-sm font-bold', tone.text)}
+        title={`Combined ${tone.label.toLowerCase()} stake this round, converted to USD at reference rates.`}
+      >
+        {formatUsd(usdMinor)}
+      </span>
+    </div>
+  )
+}
+
+/** One half of the Trenball list. Header stays put while the rows scroll under it. */
+function SideColumn({
+  side,
+  rows,
+  crashed,
+  currentUsername,
+}: {
+  side: TrenballSide
+  rows: CrashTrenballRow[]
+  crashed: boolean
+  currentUsername?: string
+}): ReactElement {
+  const label = SIDE_TONE[side].label
+
+  return (
+    <div className="min-w-0">
+      <div className="bg-panel sticky top-0 flex items-center justify-between gap-2 py-2 text-xs text-faint">
+        <span>Player</span>
+        <span>Bet</span>
+      </div>
+
+      {rows.length === 0 ? (
+        <p className="py-8 text-center text-xs text-faint">
+          No {label.toLowerCase()} bets yet.
+        </p>
+      ) : (
+        <ul aria-label={`${label} bets`}>
+          {rows.map((bet) => (
+            /* The engine keys Trenball bets by (user, pick), so the pair is
+               unique within a round even when one player backs several. */
+            <SideRow
+              key={`${bet.username}:${bet.pick}`}
+              bet={bet}
+              crashed={crashed}
+              isMe={currentUsername !== undefined && bet.username === currentUsername}
+            />
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+/**
+ * One bet. The stake is shown in USD because the two columns mix currencies and
+ * a column of raw amounts across six of them cannot be compared by eye; the
+ * exact figure stays one hover away, and the coin says which currency it is.
+ */
+function SideRow({
+  bet,
+  crashed,
+  isMe,
+}: {
+  bet: CrashTrenballRow
+  crashed: boolean
+  isMe: boolean
+}): ReactElement {
+  const minor = wagerMinor(bet.wager, bet.currency)
+  const usd = minor === null ? null : toUsdMinor(minor, bet.currency)
+  // `won` is only settled once the round has crashed; before that a Trenball
+  // bet is neither won nor lost.
+  const won = crashed && bet.won
+  const pick = isTrenballPick(bet.pick) ? PICK_STYLE[bet.pick] : null
+
+  return (
+    <li
+      title={`${bet.username} backed ${pick?.label ?? bet.pick} for ${bet.wager} ${bet.currency}`}
+      className={cn(
+        'flex items-center justify-between gap-2 rounded-md px-1.5 py-1.5',
+        isMe ? 'bg-brand/10' : 'hover:bg-elevated/40',
+      )}
+    >
+      <span className="flex min-w-0 items-center gap-1.5">
+        <span
+          className={cn('size-1.5 shrink-0 rounded-full', pick ? pick.dot : 'bg-faint')}
+          aria-hidden
+        />
+        <span className="min-w-0 truncate text-xs">
+          <PlayerName username={bet.username} anonymous={bet.anonymous} isMe={isMe} />
+        </span>
+        <span className="sr-only">backed {pick?.label ?? bet.pick}</span>
+      </span>
+
+      <span className="tabular flex shrink-0 items-center gap-1 text-xs">
+        <CoinIcon code={bet.currency} className="size-4" />
+        <span className="sr-only">{bet.currency}</span>
+        <span className={cn('font-semibold', won ? 'text-brand' : 'text-muted')}>
+          {usd === null ? bet.wager : formatUsd(usd)}
+        </span>
+      </span>
+    </li>
   )
 }

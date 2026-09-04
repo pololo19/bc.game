@@ -67,6 +67,18 @@ const CASHOUT_STEP = 0.1
 const AMOUNT_CHIPS = ['1', '10', '100', '1000']
 const AMOUNT_CHIP_LABELS = ['1', '10', '100', '1.0k']
 const CASHOUT_CHIPS = ['1.01', '2', '10', '100']
+
+/**
+ * The small text buttons that ride inside a boxed input (½, 2×). 32px rather
+ * than 28: they sit in a 40px row, so this is the largest target the row can
+ * hold, and it is the difference between a comfortable tap and a fiddly one.
+ * They carry a focus ring like every other button in the app — these three
+ * groups were the only ones in this panel without one.
+ */
+const INPUT_BUTTON =
+  'h-8 shrink-0 rounded-md bg-elevated px-2.5 text-xs font-semibold text-muted transition-colors ' +
+  'hover:bg-line hover:text-ink active:brightness-95 ' +
+  'focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-brand'
 /** A manual bet above this share of the balance asks for a second click. */
 const LARGE_BET_DIVISOR = 4n
 
@@ -649,26 +661,28 @@ export function CrashControls({
             <button
               type="button"
               onClick={() => adjustStake((v) => v / 2n)}
-              className="h-7 shrink-0 rounded-md bg-elevated px-2 text-xs font-semibold text-muted transition-colors hover:bg-line hover:text-ink"
+              className={INPUT_BUTTON}
             >
               ½
             </button>
             <button
               type="button"
               onClick={() => adjustStake((v) => v * 2n)}
-              className="h-7 shrink-0 rounded-md bg-elevated px-2 text-xs font-semibold text-muted transition-colors hover:bg-line hover:text-ink"
+              className={INPUT_BUTTON}
             >
               2×
             </button>
-            <div className="flex shrink-0 overflow-hidden rounded-md bg-elevated">
+            {/* `gap-px` over a `bg-line` ground draws the divider between the
+                two halves without an extra element. */}
+            <div className="flex shrink-0 gap-px overflow-hidden rounded-md bg-line">
               <IconButton
                 label="Decrease amount"
                 onClick={() => adjustStake((v) => (v > amountStep ? v - amountStep : 0n))}
               >
-                <Minus className="size-3" />
+                <Minus className="size-4" />
               </IconButton>
               <IconButton label="Increase amount" onClick={() => adjustStake((v) => v + amountStep)}>
-                <Plus className="size-3" />
+                <Plus className="size-4" />
               </IconButton>
             </div>
           </div>
@@ -678,7 +692,6 @@ export function CrashControls({
               <Chip
                 key={value}
                 label={AMOUNT_CHIP_LABELS[i]}
-                active={stakeText === value}
                 onClick={() => setStakeText(value)}
               />
             ))}
@@ -716,15 +729,19 @@ export function CrashControls({
               className="tabular h-10 w-full min-w-0 bg-transparent text-sm outline-none placeholder:text-faint disabled:opacity-60"
             />
             <span className="shrink-0 pr-0.5 text-xs text-faint">×</span>
-            <IconButton label="Clear auto cash out" onClick={() => setCashoutText('')}>
-              <X className="size-3.5" />
+            <IconButton
+              label="Clear auto cash out"
+              className="rounded-md"
+              onClick={() => setCashoutText('')}
+            >
+              <X className="size-4" />
             </IconButton>
-            <div className="flex shrink-0 overflow-hidden rounded-md bg-elevated">
+            <div className="flex shrink-0 gap-px overflow-hidden rounded-md bg-line">
               <IconButton label="Lower auto cash out" onClick={() => adjustCashout(-CASHOUT_STEP)}>
-                <ChevronLeft className="size-3.5" />
+                <ChevronLeft className="size-4" />
               </IconButton>
               <IconButton label="Raise auto cash out" onClick={() => adjustCashout(CASHOUT_STEP)}>
-                <ChevronRight className="size-3.5" />
+                <ChevronRight className="size-4" />
               </IconButton>
             </div>
           </div>
@@ -733,7 +750,6 @@ export function CrashControls({
               <Chip
                 key={value}
                 label={value}
-                active={cashoutText === value}
                 onClick={() => setCashoutText(value)}
               />
             ))}
@@ -855,16 +871,22 @@ export function CrashControls({
 
 /* ----------------------------------------------------------------- bits */
 
+/**
+ * Square icon target. Left unrounded so a pair can sit flush inside one pill;
+ * a lone one passes `rounded-md` for itself.
+ */
 function IconButton({
   label,
   onClick,
   children,
   disabled,
+  className,
 }: {
   label: string
   onClick: () => void
   children: ReactNode
   disabled?: boolean
+  className?: string
 }): ReactElement {
   return (
     <button
@@ -873,31 +895,34 @@ function IconButton({
       title={label}
       disabled={disabled}
       onClick={onClick}
-      className="grid size-7 shrink-0 place-items-center bg-elevated text-muted transition-colors hover:bg-line hover:text-ink disabled:opacity-40"
+      className={cn(
+        'grid size-8 shrink-0 place-items-center bg-elevated text-muted transition-colors',
+        'hover:bg-line hover:text-ink active:brightness-95 disabled:opacity-40',
+        'focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-brand',
+        className,
+      )}
     >
       {children}
     </button>
   )
 }
 
-function Chip({
-  label,
-  onClick,
-  active,
-}: {
-  label: string
-  onClick: () => void
-  active?: boolean
-}): ReactElement {
+/**
+ * A quick-set shortcut. It carries NO selected state: pressing "10" writes 10
+ * into the field and that is the whole of it — the field itself is where the
+ * current value lives, and the player edits it freely afterwards, so a chip
+ * left lit would go on claiming a value that is no longer in the box. Every
+ * chip therefore looks identical, and the only feedback is hover and press.
+ */
+function Chip({ label, onClick }: { label: string; onClick: () => void }): ReactElement {
   return (
     <button
       type="button"
       onClick={onClick}
       className={cn(
-        'h-7 rounded-md border text-[11px] font-semibold transition-colors',
-        active
-          ? 'border-brand/60 bg-brand/10 text-brand'
-          : 'border-line bg-elevated text-muted hover:bg-line hover:text-ink',
+        'flex h-9 items-center justify-center rounded-lg bg-elevated text-xs font-bold text-ink',
+        'transition-[filter] hover:brightness-110 active:brightness-95',
+        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
       )}
     >
       {label}

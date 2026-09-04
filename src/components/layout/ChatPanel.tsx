@@ -78,7 +78,7 @@ export function ChatPanel({ open, onClose }: Props) {
 
   return (
     <aside className="fixed inset-y-0 right-0 z-30 flex w-full max-w-sm flex-col border-l border-line-soft bg-surface md:sticky md:top-0 md:z-0 md:h-dvh md:w-80">
-      <div className="flex h-14 shrink-0 items-center justify-between border-b border-line-soft px-4">
+      <div className="flex h-header shrink-0 items-center justify-between border-b border-line-soft px-4">
         <h2 className="text-sm font-semibold">
           Chat <span className="ml-1 text-xs font-normal text-faint">English</span>
         </h2>

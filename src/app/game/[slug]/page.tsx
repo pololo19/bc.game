@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation'
 import type { Metadata } from 'next'
 import { GAMES, isGameSlug } from '@/lib/games'
+import { cn } from '@/lib/utils'
 import { GameArt } from '@/components/art/GameArt'
 import { LiveBets } from '@/components/shared/LiveBets'
 import { DiceGame } from '@/components/games/DiceGame'
@@ -49,7 +50,14 @@ export default async function GamePage({ params }: { params: Promise<{ slug: str
   const bare = slug === 'crash'
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6">
+    /*
+     * Crash skips the title header (see `bare` above), so the page's usual
+     * `p-4 sm:p-6` top padding was pure dead air between the sticky header and
+     * the board — nothing there to justify the same breathing room a titled
+     * page needs. Trimmed to a hairline for `bare` only; the other three sides
+     * stay put, and every other game keeps the full padding under its title.
+     */
+    <div className={cn('mx-auto max-w-7xl space-y-6 p-4 sm:p-6', bare && 'pt-2 sm:pt-3')}>
       {!bare && (
         <header className="flex items-center gap-3">
           <span

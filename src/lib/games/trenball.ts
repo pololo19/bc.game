@@ -26,6 +26,28 @@ export type TrenballPick = 'crash' | 'red' | 'green' | 'moon'
 export const TRENBALL_PICKS: TrenballPick[] = ['crash', 'red', 'green', 'moon']
 
 /**
+ * The two halves of the market. Bear is the pair that pays when the round dies
+ * early (crash + red), bull the pair that pays when it runs (green + moon), and
+ * every surface that groups picks — the board and the round's bet list — reads
+ * the split from here rather than restating it.
+ */
+export type TrenballSide = 'bear' | 'bull'
+
+export const TRENBALL_SIDES: TrenballSide[] = ['bear', 'bull']
+
+export const TRENBALL_PICK_SIDE: Record<TrenballPick, TrenballSide> = {
+  crash: 'bear',
+  red: 'bear',
+  green: 'bull',
+  moon: 'bull',
+}
+
+export const TRENBALL_SIDE_PICKS: Record<TrenballSide, TrenballPick[]> = {
+  bear: TRENBALL_PICKS.filter((p) => TRENBALL_PICK_SIDE[p] === 'bear'),
+  bull: TRENBALL_PICKS.filter((p) => TRENBALL_PICK_SIDE[p] === 'bull'),
+}
+
+/**
  * Crash points are quantised to 2dp by `crashPointFromHashHex`
  * (`Math.floor(raw * 100) / 100`), so 1.01 is the very next value above a bust.
  */

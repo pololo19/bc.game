@@ -31,6 +31,19 @@ export interface CrashCashoutLabel {
   multiplier: number
 }
 
+/**
+ * THIS player's cash-out. Kept apart from `CrashCashoutLabel` because it is not
+ * the same object at all: the crowd's cashouts are an ambient echo that drifts
+ * off the curve and fades, while your own is a fact about the round that stays
+ * pinned to the point you took, for as long as the round is on screen.
+ */
+export interface CrashOwnCashout {
+  multiplier: number
+  /** What the ticket returned, in display units. Omitted until it settles. */
+  payout?: string | null
+  currency?: string | null
+}
+
 interface CrashChartProps {
   phase: 'betting' | 'running' | 'crashed'
   multiplier: number
@@ -41,6 +54,45 @@ interface CrashChartProps {
    * drawn, so a 2,700-player round costs the same as a 20-player one.
    */
   cashouts?: CrashCashoutLabel[]
+  /** The viewer's own cash-out, marked on the curve. Null until they take one. */
+  myCashout?: CrashOwnCashout | null
+}
+
+/**
+ * A straight-segment polyline through 140 samples of an exponential curve is
+ * still visibly faceted right where it matters most: the leading edge, which
+ * is also where the curve is steepest, so consecutive samples diverge from the
+ * true arc the most right under the glowing head everyone is watching.
+ *
+ * This turns those segments into a smooth curve at near-zero cost: for each
+ * interior point, draw a quadratic curve FROM the previous segment's midpoint
+ * THROUGH that point TO the next segment's midpoint. The sampled points become
+ * the curve's control points rather than its vertices, which is what removes
+ * the kinks — a standard, cheap "smooth line" construction, not a fitted
+ * spline, so it never extrapolates or overshoots past the samples it is given.
+ *
+ * The FINAL segment is a straight `L` to the last point on purpose: that point
+ * is the exact `(headX, headY)` the leading-edge glow is drawn at, and a
+ * smoothed approach would round the curve just short of it — a visible gap
+ * between where the line ends and where the head sits.
+ */
+function smoothPath(points: readonly (readonly [number, number])[]): string {
+  if (points.length === 0) return ''
+  const [x0, y0] = points[0]
+  let d = `M${x0.toFixed(2)} ${y0.toFixed(2)}`
+  if (points.length === 1) return d
+
+  for (let i = 1; i < points.length - 1; i++) {
+    const [cx, cy] = points[i]
+    const [nx, ny] = points[i + 1]
+    const midX = (cx + nx) / 2
+    const midY = (cy + ny) / 2
+    d += `Q${cx.toFixed(2)} ${cy.toFixed(2)} ${midX.toFixed(2)} ${midY.toFixed(2)}`
+  }
+
+  const [lx, ly] = points[points.length - 1]
+  d += `L${lx.toFixed(2)} ${ly.toFixed(2)}`
+  return d
 }
 
 /* ---------------------------------------------------------------- scales -- */
@@ -107,7 +159,7 @@ const PAD_L = 46
 const PAD_R = 18
 const PAD_T = 22
 const PAD_B = 26
-const SAMPLES = 88
+const SAMPLES = 140
 
 /** SSR size. Swapped for the measured box on the first client effect. */
 const FALLBACK_SIZE = { w: 880, h: 400 }
@@ -217,6 +269,7 @@ export function CrashChart({
   crashPoint,
   countdownMs,
   cashouts = NO_CASHOUTS,
+  myCashout = null,
 }: CrashChartProps): ReactElement {
   const containerRef = useRef<HTMLDivElement>(null)
   const { w, h } = useMeasuredSize(containerRef)
@@ -225,8 +278,17 @@ export function CrashChart({
   const crashed = phase === 'crashed'
   const betting = phase === 'betting'
 
-  // On crash the server stops ticking `multiplier`; `crashPoint` is the truth.
   const value = Math.max(1, crashed ? (crashPoint ?? multiplier) : multiplier)
+
+  /*
+   * The printed number floors rather than rounds, same as the server does:
+   * `value` is now a continuous curve (see the parent's `useLiveMultiplier`),
+   * so `toFixed(2)` would round a value like 1.435 up to "1.44" a few
+   * milliseconds before the round has actually reached it. The curve and the
+   * head dot still use the continuous `value` directly — only the digits
+   * shown to the player are held back to what has genuinely been reached.
+   */
+  const displayValue = Math.floor(value * 100) / 100
 
   const x0 = PAD_L
   const x1 = Math.max(x0 + 40, w - PAD_R)
@@ -253,13 +315,14 @@ export function CrashChart({
     // gets drawn: `multiplierAt` floors to 2dp, and at low multipliers those
     // steps are wide enough to read as a staircase. The head still lands exactly
     // on `value`, so the line ends where the readout says it does.
-    let line = ''
+    const points: [number, number][] = []
     for (let i = 0; i <= SAMPLES; i++) {
       const t = (i / SAMPLES) * elapsedMs
       const m = i === SAMPLES ? value : rawMultiplierAt(t)
-      line += `${i === 0 ? 'M' : 'L'}${sx(t).toFixed(2)} ${sy(m).toFixed(2)}`
+      points.push([sx(t), sy(m)])
     }
 
+    const line = smoothPath(points)
     const headX = sx(elapsedMs)
     const headY = sy(value)
     const area = `${line}L${headX.toFixed(2)} ${y1}L${x0} ${y1}Z`
@@ -291,6 +354,29 @@ export function CrashChart({
       }
     })
   }, [cashouts, plot])
+
+  /**
+   * The viewer's own cash-out, placed with the same scales as the curve, so the
+   * dot sits ON the line at the multiplier they took rather than near it. Both
+   * axes auto-range every tick, so this is recomputed with the plot and the
+   * marker tracks its multiplier as the chart zooms out.
+   *
+   * The badge is clamped inside the plot box: a cash-out at 1.01x lands hard
+   * against the left edge, and the root clips overflow.
+   */
+  const marker = useMemo(() => {
+    if (!myCashout) return null
+    const m = Math.max(1, myCashout.multiplier)
+    const paid =
+      myCashout.payout && myCashout.currency ? ` · ${myCashout.payout} ${myCashout.currency}` : ''
+    const x = plot.sx(timeToMultiplier(m))
+    return {
+      x,
+      y: plot.sy(m),
+      badgeX: Math.min(Math.max(x, x0 + 26), x1 - 26),
+      label: `${m.toFixed(2)}x${paid}`,
+    }
+  }, [myCashout, plot, x0, x1])
 
   const countdownSeconds = Math.max(0, countdownMs) / 1000
   const drained = Math.max(0, Math.min(1, countdownMs / CRASH_BETTING_MS))
@@ -386,6 +472,27 @@ export function CrashChart({
               strokeLinejoin="round"
               vectorEffect="non-scaling-stroke"
             />
+            {/*
+              The viewer's own cash-out, pinned to the curve. Explicitly brand
+              rather than `currentColor`: the group turns danger on a crash, and
+              a cash-out that landed stays green even when the round it was taken
+              on busts a moment later. Drawn BEFORE the head so the live edge
+              wins the overlap in the instant the two coincide.
+            */}
+            {marker && (
+              <g>
+                <circle cx={marker.x} cy={marker.y} r={10} fill="var(--color-brand)" opacity={0.16} />
+                <circle
+                  cx={marker.x}
+                  cy={marker.y}
+                  r={4}
+                  fill="var(--color-brand)"
+                  stroke="var(--color-panel)"
+                  strokeWidth={2}
+                />
+              </g>
+            )}
+
             {/* Glowing leading edge — stacked discs rather than an SVG filter,
                 so it stays cheap at the stream's tick rate. */}
             <circle cx={plot.headX} cy={plot.headY} r={16} fill="currentColor" opacity={0.12} />
@@ -425,6 +532,20 @@ export function CrashChart({
         </div>
       )}
 
+      {/* The marker's badge. A DOM overlay for the same reason the falling
+          labels are one: `white-space: nowrap` on a proportional font, and no
+          SVG text metrics to fight. Sits above the dot, centred on it. */}
+      {marker && !betting && (
+        <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+          <span
+            className="tabular absolute -translate-x-1/2 -translate-y-[190%] rounded-md border border-brand/30 bg-panel/90 px-1.5 py-0.5 text-[10px] leading-none font-bold whitespace-nowrap text-brand"
+            style={{ left: `${marker.badgeX.toFixed(2)}px`, top: `${marker.y.toFixed(2)}px` }}
+          >
+            {marker.label}
+          </span>
+        </div>
+      )}
+
       {/* Centre readout */}
       <div className="pointer-events-none absolute inset-0 grid place-items-center px-4">
         {betting ? (
@@ -448,7 +569,7 @@ export function CrashChart({
                 crashed ? 'text-danger' : 'text-brand',
               )}
             >
-              {value.toFixed(2)}x
+              {displayValue.toFixed(2)}x
             </p>
             {crashed && (
               <p className="animate-rise mt-3 text-sm font-semibold tracking-[0.25em] text-danger uppercase">
@@ -467,6 +588,7 @@ export function CrashChart({
           : crashed
             ? `Round crashed at ${value.toFixed(2)}x`
             : 'Round in progress'}
+        {marker && ` You cashed out at ${marker.label}.`}
       </p>
 
       <div className="absolute right-3 bottom-3 flex items-center gap-1.5 text-[10px] text-faint">

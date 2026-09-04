@@ -1,15 +1,15 @@
 'use client'
 
-import { useCallback, useMemo, useState, type ReactElement } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import Link from 'next/link'
-import { ChevronLeft, ChevronRight, Copy, History, LayoutGrid } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Copy, Grip, History } from 'lucide-react'
 import { Modal } from '@/components/ui/Modal'
 import { Tabs } from '@/components/ui/Tabs'
 import { toast } from '@/store/toast'
 import { cn, formatMultiplier } from '@/lib/utils'
 import {
   CrashTrend,
-  TIER_CHIP,
+  TrendBoard,
   TIER_DOT,
   TIER_LABEL,
   TIER_ORDER,
@@ -25,6 +25,13 @@ import {
  * provably-fair column simply shows "not published yet" for those rounds.
  */
 export type CrashHistoryEntry = CrashRound
+
+/**
+ * Chips in the inline strip. The feed carries 30 rounds and both the modal and
+ * the trend popover still read all of them — this caps the STRIP only, which is
+ * a glance at the last few results, not the history surface.
+ */
+const STRIP_ROUNDS = 9
 
 /** Rounds per page in the Analysis chip board. */
 const CHIPS_PER_PAGE = 30
@@ -63,7 +70,30 @@ export function CrashHistory({ history }: { history: CrashHistoryEntry[] }): Rea
     [history],
   )
 
+  /**
+   * The strip runs OLDEST → NEWEST, so a result lands on the right and the run
+   * reads left to right like a timeline — BC.Game's order. `rounds` itself stays
+   * newest-first for the modal and the trend, which are tables and want the
+   * latest row at the top. `slice` copies first, so `reverse` is not mutating
+   * the sorted array the other two surfaces share.
+   */
+  const strip = useMemo(() => rounds.slice(0, STRIP_ROUNDS).reverse(), [rounds])
+
   const isEmpty = rounds.length === 0
+
+  const stripRef = useRef<HTMLDivElement>(null)
+  const newest = rounds[0]?.roundIndex
+
+  /**
+   * Hold the scroller at its right edge as rounds land. With the newest chip
+   * last, the end that overflows is the end worth seeing, so a strip parked at
+   * scrollLeft 0 would hide the result the player is waiting on. Assigning past
+   * the maximum is fine — the browser clamps it.
+   */
+  useEffect(() => {
+    const el = stripRef.current
+    if (el) el.scrollLeft = el.scrollWidth
+  }, [newest])
 
   // Stable identities: both surfaces register their Escape listener against the
   // `onClose` they were handed, so a fresh closure each render would re-bind it
@@ -84,28 +114,62 @@ export function CrashHistory({ history }: { history: CrashHistoryEntry[] }): Rea
     <section aria-label="Round history" className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
         {/*
+         * ONE RAIL, the reference's shape: a fixed-height rounded bar holding
+         * the results, with the clock button INSET at its right end rather than
+         * bolted on as a full-height cell. `pr-10` is what reserves the room the
+         * absolute button sits in, so the chips never run underneath it.
+         *
+         * `bg-elevated` is the ONLY tone that gives this bar a ground here: it
+         * lives inside a `.panel`, and `--color-surface` holds the same value as
+         * `--color-panel` in both themes, so a surface-toned rail is invisible,
+         * while `bg-base` is a single shade off it. Elevated is a step UP from
+         * the card, which is the reference's relationship to its canvas too.
+         * The clock button then steps back to `bg-panel` — our palette has no
+         * fourth tone above elevated, so the inset tile reads by contrast in the
+         * other direction rather than by climbing another layer.
+         *
          * `min-w-0` is load-bearing: a flex child defaults to `min-width: auto`,
          * which lets a long strip stretch the row and push the whole page into a
          * horizontal scroll. With it, overflow stays inside this container.
          */}
-        <div className="min-w-0 flex-1">
+        <div className="relative h-9 min-w-0 flex-1 overflow-hidden rounded-lg bg-elevated pr-10 sm:h-10">
           {isEmpty ? (
-            <p className="py-1.5 text-xs text-faint">No rounds yet — the first result lands soon.</p>
+            <p className="flex h-full items-center px-3 text-xs text-faint">
+              No rounds yet — the first result lands soon.
+            </p>
           ) : (
-            <div className="overflow-x-auto pb-1">
-              <ol className="flex w-max gap-1.5">
-                {rounds.map((round) => (
-                  <li key={round.roundIndex}>
+            <div ref={stripRef} className="no-scrollbar h-full overflow-x-auto px-1.5">
+              {/*
+               * A GRID of equal columns, as the reference builds it: every chip
+               * gets `1fr` of the rail, so nine of them land flush against the
+               * clock button with nothing left to scroll. The template counts the
+               * chips actually on screen rather than `STRIP_ROUNDS`, so a feed
+               * that has only produced three rounds still fills the bar instead
+               * of leaving a gap where the rest will go.
+               *
+               * `minmax` floors a column at 4.25rem — the width below which a
+               * value stops fitting — and only under that, a phone essentially,
+               * does the row overflow at all. `no-scrollbar` keeps that case
+               * swipeable without parking an 8px bar under the strip.
+               */}
+              <ol
+                aria-label={`Last ${STRIP_ROUNDS} rounds, oldest first`}
+                className="grid h-full gap-1"
+                style={{
+                  gridTemplateColumns: `repeat(${Math.max(strip.length, 1)}, minmax(4.25rem, 1fr))`,
+                }}
+              >
+                {strip.map((round) => (
+                  <li key={round.roundIndex} className="min-w-0">
                     <RoundChip round={round} />
                   </li>
                 ))}
               </ol>
             </div>
           )}
-        </div>
 
-        {/* `relative` anchors the Trend popover to this button pair. */}
-        <div className="relative flex shrink-0 items-center gap-1 self-start pt-0.5">
+          {/* Inset, not a divider: a tile of its own floating on the rail,
+              which is how the reference separates it from the results. */}
           <button
             type="button"
             onClick={openModal}
@@ -113,10 +177,19 @@ export function CrashHistory({ history }: { history: CrashHistoryEntry[] }): Rea
             aria-label="Open round history and analysis"
             aria-haspopup="dialog"
             aria-expanded={modalOpen}
-            className={cn(ICON_BUTTON, iconButtonTone(modalOpen))}
+            className={cn(
+              'absolute inset-y-1 right-1 grid w-8 place-items-center rounded-md bg-panel transition-colors',
+              'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand',
+              'disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:brightness-100',
+              modalOpen ? 'text-ink brightness-110' : 'text-muted hover:text-ink hover:brightness-110',
+            )}
           >
             <History className="size-4" aria-hidden />
           </button>
+        </div>
+
+        {/* `relative` anchors the Trend popover to the button that opens it. */}
+        <div className="relative shrink-0">
           <button
             type="button"
             onClick={toggleTrend}
@@ -124,9 +197,17 @@ export function CrashHistory({ history }: { history: CrashHistoryEntry[] }): Rea
             aria-label="Show the round trend chart"
             aria-haspopup="dialog"
             aria-expanded={trendOpen}
-            className={cn(ICON_BUTTON, iconButtonTone(trendOpen))}
+            className={cn(
+              // Same ground as the rail, as the reference gives it — the two
+              // read as one control strip rather than a bar plus a stray button.
+              'grid size-9 place-items-center rounded-lg bg-elevated transition-colors sm:size-10',
+              'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
+              'disabled:cursor-not-allowed disabled:opacity-40',
+              trendOpen ? 'text-ink brightness-110' : 'text-muted hover:text-ink hover:brightness-110',
+            )}
           >
-            <LayoutGrid className="size-4" aria-hidden />
+            {/* The reference's 3×3 dot grid rather than lucide's four panes. */}
+            <Grip className="size-4" aria-hidden />
           </button>
 
           {trendOpen && !isEmpty && <CrashTrend history={rounds} onClose={closeTrend} />}
@@ -138,22 +219,46 @@ export function CrashHistory({ history }: { history: CrashHistoryEntry[] }): Rea
   )
 }
 
-/** One round in the strip: dim index above, band-coloured multiplier below. */
+/**
+ * One round in the strip, laid out as the reference lays it out: a 10px band dot
+ * on the left, vertically centred against a two-line stack — dim round id over
+ * the band-coloured multiplier.
+ *
+ * The chip itself is NEUTRAL. The tier shows in the dot and the figure only,
+ * which is how BC.Game reads a run at a glance: nine identical tiles where the
+ * colour of the number is the signal. The tinted chip fills stay on the trend
+ * board, where the fill is the data rather than decoration.
+ */
 function RoundChip({ round }: { round: CrashHistoryEntry }): ReactElement {
   const tier = tierOf(round.crashPoint)
+  // Split so the times sign can be set smaller than the figure, as the
+  // reference does. `formatMultiplier` always ends in exactly one "x".
+  const value = formatMultiplier(round.crashPoint).slice(0, -1)
+
   return (
     <div
       title={`Round #${round.roundIndex} crashed at ${formatMultiplier(round.crashPoint)} · ${TIER_LABEL[tier]}`}
-      className={cn(
-        'flex min-w-16 flex-col items-center gap-0.5 rounded-lg border px-2.5 py-1.5',
-        TIER_CHIP[tier],
-      )}
+      className="flex h-full min-w-0 items-center justify-center gap-1 px-1.5"
     >
-      <span className="tabular text-[10px] leading-none text-faint">#{round.roundIndex}</span>
-      <span className="flex items-center gap-1 leading-none">
-        <span className={cn('size-1.5 shrink-0 rounded-full', TIER_DOT[tier])} aria-hidden />
-        <span className={cn('tabular text-xs font-bold', TIER_TEXT[tier])}>
-          {formatMultiplier(round.crashPoint)}
+      <span className={cn('size-2.5 shrink-0 rounded-full', TIER_DOT[tier])} aria-hidden />
+
+      {/* `min-w-0` on the stack, not the lines: without it the flex column keeps
+          its content width and the whole chip pushes past its grid column. */}
+      <span className="flex min-w-0 flex-col">
+        <span className="tabular truncate text-xs leading-tight font-semibold text-faint">
+          {round.roundIndex}
+        </span>
+        {/* 12px on a narrow rail, 14px once there is room — the reference's own
+            step. `truncate` is the guard for a five-figure crash point on a
+            phone-width rail, not a layout tool. */}
+        <span
+          className={cn(
+            'tabular truncate text-xs leading-tight font-extrabold sm:text-sm',
+            TIER_TEXT[tier],
+          )}
+        >
+          {value}
+          <span className="text-[0.8em] font-bold opacity-70">&times;</span>
         </span>
       </span>
     </div>
@@ -201,7 +306,18 @@ function truncateHash(hash: string): string {
   return hash.length <= 20 ? hash : `${hash.slice(0, 10)}…${hash.slice(-6)}`
 }
 
-const STICKY_HEAD = 'sticky top-0 z-10 bg-elevated px-3 py-2 font-medium'
+/** Header sits on the modal's own ground so the rows scroll cleanly under it. */
+const STICKY_HEAD = 'sticky top-0 z-10 bg-panel px-3 pb-1.5 font-medium'
+
+/**
+ * A row is a rounded bar, not a ruled table line — BC.Game's shape. The fill
+ * alternates so the eye tracks across three columns without needing rules, and
+ * the rounding is applied to the outer cells because `border-separate` is what
+ * lets a <tr> read as a separate bar at all.
+ */
+function rowCell(zebra: boolean): string {
+  return cn('px-3 py-2', zebra ? 'bg-elevated/40' : 'bg-surface')
+}
 
 /** Tab A — the provably-fair surface: what ran, what it paid, what it committed to. */
 function HistoryTable({ rounds }: { rounds: CrashRound[] }): ReactElement {
@@ -216,8 +332,8 @@ function HistoryTable({ rounds }: { rounds: CrashRound[] }): ReactElement {
         to prove that result was fixed before anyone bet on it.
       </p>
 
-      <div className="max-h-[52vh] overflow-y-auto rounded-card border border-line-soft">
-        <table className="w-full border-collapse text-left">
+      <div className="max-h-[52vh] overflow-y-auto">
+        <table className="w-full border-separate border-spacing-y-1 text-left">
           <thead>
             {/* Sticky lives on the cells: `position: sticky` on a <tr> is not reliable. */}
             <tr className="text-[11px] text-muted">
@@ -227,14 +343,14 @@ function HistoryTable({ rounds }: { rounds: CrashRound[] }): ReactElement {
               <th scope="col" className={STICKY_HEAD}>
                 Result
               </th>
-              <th scope="col" className={STICKY_HEAD}>
+              <th scope="col" className={cn(STICKY_HEAD, 'text-right')}>
                 Hash
               </th>
             </tr>
           </thead>
           <tbody>
-            {rounds.map((round) => (
-              <HistoryRow key={round.roundIndex} round={round} />
+            {rounds.map((round, i) => (
+              <HistoryRow key={round.roundIndex} round={round} zebra={i % 2 === 1} />
             ))}
           </tbody>
         </table>
@@ -243,9 +359,10 @@ function HistoryTable({ rounds }: { rounds: CrashRound[] }): ReactElement {
   )
 }
 
-function HistoryRow({ round }: { round: CrashRound }): ReactElement {
+function HistoryRow({ round, zebra }: { round: CrashRound; zebra: boolean }): ReactElement {
   const tier = tierOf(round.crashPoint)
   const hash = round.hash
+  const cell = rowCell(zebra)
 
   // Event handler, not render: the clipboard API is never touched while React
   // is building the tree.
@@ -256,20 +373,24 @@ function HistoryRow({ round }: { round: CrashRound }): ReactElement {
   }
 
   return (
-    <tr className="border-t border-line-soft">
-      <td className="tabular px-3 py-2 text-xs text-muted">#{round.roundIndex}</td>
-      <td className="px-3 py-2">
-        <span className="flex items-center gap-1.5">
+    <tr>
+      {/* The band's colour rides on the id, so the result column stays a plain
+          figure — the reference reads the same way. */}
+      <td className={cn(cell, 'rounded-l-lg')}>
+        <span className="flex items-center gap-2">
           <span className={cn('size-2 shrink-0 rounded-full', TIER_DOT[tier])} aria-hidden />
-          <span className={cn('tabular text-xs font-semibold', TIER_TEXT[tier])}>
-            {formatMultiplier(round.crashPoint)}
-          </span>
-          <span className="text-[10px] text-faint">{TIER_LABEL[tier]}</span>
+          <span className="tabular text-xs text-muted">{round.roundIndex}</span>
+          <span className="sr-only">{TIER_LABEL[tier]}</span>
         </span>
       </td>
-      <td className="px-3 py-2">
+      <td className={cell}>
+        <span className="tabular text-xs font-semibold text-ink">
+          {formatMultiplier(round.crashPoint)}
+        </span>
+      </td>
+      <td className={cn(cell, 'rounded-r-lg')}>
         {hash ? (
-          <span className="flex items-center gap-2">
+          <span className="flex items-center justify-end gap-2">
             {/* Full value on hover; the copy button is the reliable route. */}
             <span title={hash} className="font-mono text-[11px] break-all text-muted">
               {truncateHash(hash)}
@@ -284,7 +405,7 @@ function HistoryRow({ round }: { round: CrashRound }): ReactElement {
             </button>
           </span>
         ) : (
-          <span className="text-[11px] text-faint">Not published yet</span>
+          <span className="block text-right text-[11px] text-faint">Not published yet</span>
         )}
       </td>
     </tr>
@@ -336,6 +457,9 @@ function sharePercent(count: number, total: number): string {
   return `${((count / total) * 100).toFixed(2)}%`
 }
 
+/** Quick picks beside the input — the splits people actually check. */
+const THRESHOLD_PRESETS = [1.5, 2, 5, 10]
+
 /** Tab B — distribution of the rounds we actually have, split at a threshold the player picks. */
 function AnalysisPanel({ rounds }: { rounds: CrashRound[] }): ReactElement {
   // The raw text is state so a half-typed "1." doesn't get rewritten under the
@@ -359,25 +483,59 @@ function AnalysisPanel({ rounds }: { rounds: CrashRound[] }): ReactElement {
   const thresholdLabel = formatMultiplier(threshold)
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <label className="block" htmlFor="crash-analysis-threshold">
-          <span className="mb-1 block text-xs font-medium text-muted">Payout threshold</span>
-          <span className="flex items-center gap-2 rounded-lg border border-line bg-surface px-3 focus-within:border-brand/60">
-            <input
-              id="crash-analysis-threshold"
-              type="number"
-              min={1.01}
-              step={0.01}
-              inputMode="decimal"
-              value={thresholdText}
-              onChange={(event) => setThresholdText(event.target.value)}
-              aria-describedby="crash-analysis-threshold-hint"
-              className="tabular no-spin h-9 w-24 bg-transparent text-sm text-ink outline-none"
-            />
-            <span className="text-xs text-faint">x</span>
-          </span>
-        </label>
+    <div className="flex flex-col gap-2.5">
+      {/* THE CONTROL. The threshold is the only input on this tab, so it gets a
+          card of its own, with presets for the splits people check most. */}
+      <div className="flex flex-col gap-2 rounded-card border border-line-soft bg-surface p-2.5">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <label className="flex items-center gap-2" htmlFor="crash-analysis-threshold">
+            <span className="text-xs font-medium text-muted">Split at</span>
+            <span className="flex items-center rounded-lg border border-line bg-panel pr-2.5 transition-colors focus-within:border-brand/60">
+              <input
+                id="crash-analysis-threshold"
+                type="number"
+                min={1.01}
+                step={0.01}
+                inputMode="decimal"
+                value={thresholdText}
+                onChange={(event) => setThresholdText(event.target.value)}
+                aria-describedby="crash-analysis-threshold-hint"
+                className="tabular no-spin h-8 w-20 bg-transparent px-2.5 text-sm font-semibold text-ink outline-none"
+              />
+              <span className="text-xs text-faint">x</span>
+            </span>
+          </label>
+
+          {/* `aria-pressed`, not a radio group: the input stays the source of
+              truth and a preset is a shortcut to a value, not a mode. */}
+          <div
+            className="flex flex-wrap items-center gap-1"
+            role="group"
+            aria-label="Threshold presets"
+          >
+            {THRESHOLD_PRESETS.map((preset) => {
+              const active = isValid && Math.abs(threshold - preset) < 1e-9
+              return (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setThresholdText(preset.toFixed(2))}
+                  aria-pressed={active}
+                  className={cn(
+                    'tabular rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors',
+                    'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
+                    active
+                      ? 'bg-elevated text-ink'
+                      : 'text-muted hover:bg-elevated/60 hover:text-ink',
+                  )}
+                >
+                  {formatMultiplier(preset)}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
         <p id="crash-analysis-threshold-hint" className="tabular text-[11px] text-faint">
           {isValid
             ? `Splitting ${stats.total} ${stats.total === 1 ? 'round' : 'rounds'} at ${thresholdLabel}`
@@ -385,87 +543,29 @@ function AnalysisPanel({ rounds }: { rounds: CrashRound[] }): ReactElement {
         </p>
       </div>
 
-      <div className="overflow-x-auto rounded-card border border-line-soft">
-        <table className="w-full border-collapse text-left">
-          <thead>
-            <tr className="bg-elevated text-[11px] text-muted">
-              <th scope="col" className="px-3 py-2 font-medium">
-                Range
-              </th>
-              <th scope="col" className="px-3 py-2 font-medium">
-                Chance
-              </th>
-              <th scope="col" className="px-3 py-2 font-medium">
-                Count
-              </th>
-              <th scope="col" className="px-3 py-2 font-medium">
-                Max Combo
-              </th>
-            </tr>
-          </thead>
-          <tbody className="tabular text-xs">
-            <BucketRow range={`[1.00x, ${thresholdLabel})`} bucket={stats.below} total={stats.total} />
-            <BucketRow range={`[${thresholdLabel}, ∞)`} bucket={stats.atOrAbove} total={stats.total} />
-          </tbody>
-        </table>
-      </div>
-
-      {/*
-       * The honest line. A streak table is exactly the thing that invites the
-       * gambler's fallacy, and /responsible says the same in full.
-       */}
-      <p className="rounded-card border border-line-soft bg-surface px-3 py-2 text-[11px] leading-relaxed text-muted">
-        <span className="font-semibold text-ink">Past results do not affect future rounds.</span>{' '}
-        Every round draws from its own independently committed seed, so a long combo on either
-        side makes the other side no more likely — the chances above describe rounds that have
-        already settled, not the next one.{' '}
-        <Link href="/responsible" className="font-medium text-brand hover:underline">
-          More on this
-        </Link>
-        .
-      </p>
+      {/* The two sides of the split: the same four figures the old table carried,
+          with the share promoted to a headline instead of a cell among equals. */}
+      <ul className="grid grid-cols-2 gap-2">
+        <BucketCard
+          label={`[1.00x, ${thresholdLabel})`}
+          caption="Below the split"
+          bucket={stats.below}
+          total={stats.total}
+        />
+        <BucketCard
+          label={`[${thresholdLabel}, ∞)`}
+          caption="At or above the split"
+          bucket={stats.atOrAbove}
+          total={stats.total}
+          accent
+        />
+      </ul>
 
       {stats.total > 0 && (
-        <div className="flex flex-col gap-1.5">
-          <div className="grid grid-cols-2 gap-x-2 text-[11px] font-medium text-muted">
-            <span className="text-right">Under {thresholdLabel}</span>
-            <span>{thresholdLabel} and above</span>
-          </div>
+        <div className="overflow-hidden rounded-card border border-line-soft bg-surface">
+          <TrendBoard rounds={pageRounds} threshold={threshold} />
 
-          {/*
-           * Column position = bucket, colour = the round's own band. Consecutive
-           * rounds stack vertically, so a combo reads as a solid run down one side.
-           */}
-          <ol className="grid grid-cols-2 gap-x-2 gap-y-0.5">
-            {pageRounds.map((round) => {
-              const tier = tierOf(round.crashPoint)
-              const isBelow = round.crashPoint < threshold
-              return (
-                <li
-                  key={round.roundIndex}
-                  className={cn('flex', isBelow ? 'col-start-1 justify-end' : 'col-start-2')}
-                >
-                  <span
-                    title={`Round #${round.roundIndex} · ${formatMultiplier(round.crashPoint)}`}
-                    className={cn(
-                      'inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5',
-                      TIER_CHIP[tier],
-                    )}
-                  >
-                    <span
-                      className={cn('size-1 shrink-0 rounded-full', TIER_DOT[tier])}
-                      aria-hidden
-                    />
-                    <span className={cn('tabular text-[11px] font-semibold', TIER_TEXT[tier])}>
-                      {formatMultiplier(round.crashPoint)}
-                    </span>
-                  </span>
-                </li>
-              )
-            })}
-          </ol>
-
-          <div className="flex items-center justify-between gap-2 pt-1">
+          <div className="flex items-center justify-between gap-2 border-t border-line-soft px-2.5 py-2">
             <p className="tabular text-[11px] text-faint">
               Rounds {start + 1}–{start + pageRounds.length} of {rounds.length}, newest first
             </p>
@@ -513,24 +613,58 @@ function AnalysisPanel({ rounds }: { rounds: CrashRound[] }): ReactElement {
 }
 
 /**
- * One side of the split. Deliberately uncoloured: the threshold is the player's
- * to move, so a bucket is not a band and must not borrow a band's colour.
+ * One side of the split. The accent marks the side the threshold PAYS on, and it
+ * is deliberately `info` rather than a band tone: a bucket is not a band — the
+ * player moves the threshold, so borrowing green or orange here would claim a
+ * meaning the figure does not have.
  */
-function BucketRow({
-  range,
+function BucketCard({
+  label,
+  caption,
   bucket,
   total,
+  accent = false,
 }: {
-  range: string
+  label: string
+  caption: string
   bucket: Bucket
   total: number
+  accent?: boolean
 }): ReactElement {
+  const share = total === 0 ? 0 : (bucket.count / total) * 100
+
   return (
-    <tr className="border-t border-line-soft">
-      <td className="px-3 py-2 font-medium text-ink">{range}</td>
-      <td className="px-3 py-2 text-muted">{sharePercent(bucket.count, total)}</td>
-      <td className="px-3 py-2 text-muted">{bucket.count}</td>
-      <td className="px-3 py-2 text-muted">{bucket.maxCombo}</td>
-    </tr>
+    <li className="flex flex-col gap-2 rounded-card border border-line-soft bg-surface p-2.5">
+      <span className="flex flex-col gap-0.5">
+        <span className="tabular text-[11px] leading-none font-medium text-ink">{label}</span>
+        <span className="text-[10px] leading-none text-faint">{caption}</span>
+      </span>
+
+      <span
+        className={cn('tabular text-xl leading-none font-bold', accent ? 'text-info' : 'text-ink')}
+      >
+        {sharePercent(bucket.count, total)}
+      </span>
+
+      {/* The share again, as a length. An inline width is the one honest way to
+          draw a percentage — there is no utility for an arbitrary fraction. */}
+      <span className="block h-1 w-full overflow-hidden rounded-full bg-elevated" aria-hidden>
+        <span
+          className={cn('block h-full rounded-full', accent ? 'bg-info' : 'bg-muted')}
+          style={{ width: `${share}%` }}
+        />
+      </span>
+
+      <dl className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-[11px]">
+        <div className="flex items-baseline gap-1">
+          <dt className="text-faint">Rounds</dt>
+          <dd className="tabular font-semibold text-muted">{bucket.count}</dd>
+        </div>
+        <div className="flex items-baseline gap-1">
+          <dt className="text-faint">Longest run</dt>
+          <dd className="tabular font-semibold text-muted">{bucket.maxCombo}</dd>
+        </div>
+      </dl>
+    </li>
   )
 }

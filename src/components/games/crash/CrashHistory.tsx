@@ -1,9 +1,17 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+  type ReactElement,
+  type RefObject,
+} from 'react'
 import Link from 'next/link'
-import { ChevronLeft, ChevronRight, Copy, Grip, History } from 'lucide-react'
-import { Modal } from '@/components/ui/Modal'
+import { ChevronLeft, ChevronRight, Copy, Grip, GripHorizontal, History, X } from 'lucide-react'
 import { Tabs } from '@/components/ui/Tabs'
 import { toast } from '@/store/toast'
 import { cn, formatMultiplier } from '@/lib/utils'
@@ -57,10 +65,10 @@ function iconButtonTone(active: boolean): string {
  * shared by the strip, the modal and the roadmap.
  *
  * The two icon buttons open one surface each, and never both: the clock opens
- * the History/Analysis modal, the grid opens the Trend popover.
+ * the draggable History/Analysis panel, the grid opens the Trend popover.
  */
 export function CrashHistory({ history }: { history: CrashHistoryEntry[] }): ReactElement {
-  const [modalOpen, setModalOpen] = useState(false)
+  const [panelOpen, setPanelOpen] = useState(false)
   const [trendOpen, setTrendOpen] = useState(false)
 
   // Newest first regardless of the order the round feed happens to send. Sorted
@@ -98,11 +106,11 @@ export function CrashHistory({ history }: { history: CrashHistoryEntry[] }): Rea
   // Stable identities: both surfaces register their Escape listener against the
   // `onClose` they were handed, so a fresh closure each render would re-bind it
   // on every render.
-  const closeModal = useCallback(() => setModalOpen(false), [])
+  const closePanel = useCallback(() => setPanelOpen(false), [])
   const closeTrend = useCallback(() => setTrendOpen(false), [])
 
-  function openModal(): void {
-    setModalOpen(true)
+  function openPanel(): void {
+    setPanelOpen(true)
     setTrendOpen(false)
   }
 
@@ -172,16 +180,16 @@ export function CrashHistory({ history }: { history: CrashHistoryEntry[] }): Rea
               which is how the reference separates it from the results. */}
           <button
             type="button"
-            onClick={openModal}
+            onClick={openPanel}
             disabled={isEmpty}
             aria-label="Open round history and analysis"
             aria-haspopup="dialog"
-            aria-expanded={modalOpen}
+            aria-expanded={panelOpen}
             className={cn(
               'absolute inset-y-1 right-1 grid w-8 place-items-center rounded-md bg-panel transition-colors',
               'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand',
               'disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:brightness-100',
-              modalOpen ? 'text-ink brightness-110' : 'text-muted hover:text-ink hover:brightness-110',
+              panelOpen ? 'text-ink brightness-110' : 'text-muted hover:text-ink hover:brightness-110',
             )}
           >
             <History className="size-4" aria-hidden />
@@ -214,7 +222,7 @@ export function CrashHistory({ history }: { history: CrashHistoryEntry[] }): Rea
         </div>
       </div>
 
-      <HistoryModal open={modalOpen} onClose={closeModal} rounds={rounds} />
+      <HistoryPanel open={panelOpen} onClose={closePanel} rounds={rounds} />
     </section>
   )
 }
@@ -272,12 +280,80 @@ const TAB_OPTIONS: { value: ModalTab; label: string }[] = [
   { value: 'analysis', label: 'Analysis' },
 ]
 
+/** A point in viewport pixels — the panel's drag position once it has one. */
+interface DragPos {
+  x: number
+  y: number
+}
+
+const PANEL_MARGIN = 8
+
 /**
- * The clock button's surface. `Modal` already gives us `role="dialog"`,
- * `aria-modal`, an `aria-label` from `title`, Escape-to-close, backdrop-click
- * -to-close and a body scroll lock, so this only supplies the two tabs.
+ * Drag-by-header, the way a desktop window works: press anywhere on the
+ * header, the panel tracks the pointer from wherever it was grabbed (not from
+ * its top-left corner, which would snap the panel under the cursor on the
+ * first pixel of movement), and it stays fully on screen at every size.
+ *
+ * Pointer Events rather than mouse-only: one code path covers mouse, touch and
+ * pen, and `setPointerCapture` keeps the drag tracking even if the pointer
+ * crosses over another element mid-gesture.
+ *
+ * `pos` starts `null` — "no drag has happened yet, let CSS centre it" — so the
+ * panel does not need to know its own size before first paint just to pick an
+ * opening position. The first pointerdown reads the CURRENT on-screen rect and
+ * adopts it as explicit pixel coordinates, which is what makes that first grab
+ * seamless rather than a jump to some computed default.
  */
-function HistoryModal({
+function useDraggable(panelRef: RefObject<HTMLElement | null>) {
+  const [pos, setPos] = useState<DragPos | null>(null)
+  const grab = useRef<{ dx: number; dy: number } | null>(null)
+
+  const onPointerDown = useCallback(
+    (event: ReactPointerEvent<HTMLElement>) => {
+      const rect = panelRef.current?.getBoundingClientRect()
+      if (!rect) return
+      grab.current = { dx: event.clientX - rect.left, dy: event.clientY - rect.top }
+      setPos({ x: rect.left, y: rect.top })
+      event.currentTarget.setPointerCapture(event.pointerId)
+    },
+    [panelRef],
+  )
+
+  const onPointerMove = useCallback(
+    (event: ReactPointerEvent<HTMLElement>) => {
+      if (!grab.current) return
+      const rect = panelRef.current?.getBoundingClientRect()
+      const width = rect?.width ?? 0
+      const height = rect?.height ?? 0
+      const maxX = Math.max(PANEL_MARGIN, window.innerWidth - width - PANEL_MARGIN)
+      const maxY = Math.max(PANEL_MARGIN, window.innerHeight - height - PANEL_MARGIN)
+      setPos({
+        x: Math.min(Math.max(PANEL_MARGIN, event.clientX - grab.current.dx), maxX),
+        y: Math.min(Math.max(PANEL_MARGIN, event.clientY - grab.current.dy), maxY),
+      })
+    },
+    [panelRef],
+  )
+
+  const endDrag = useCallback((event: ReactPointerEvent<HTMLElement>) => {
+    grab.current = null
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId)
+    }
+  }, [])
+
+  return { pos, onPointerDown, onPointerMove, onPointerUp: endDrag, onPointerCancel: endDrag }
+}
+
+/**
+ * The clock button's surface — a floating panel, not a modal: there is no
+ * backdrop and no scroll lock, so the round history stays up WHILE the player
+ * keeps betting, and it can be dragged clear of the chart or the bet panel
+ * instead of blocking either. Only Escape and its own close button dismiss it;
+ * there is deliberately no click-outside-to-close, since every click outside
+ * it is the player still using the page underneath.
+ */
+function HistoryPanel({
   open,
   onClose,
   rounds,
@@ -285,16 +361,72 @@ function HistoryModal({
   open: boolean
   onClose: () => void
   rounds: CrashRound[]
-}): ReactElement {
+}): ReactElement | null {
   const [tab, setTab] = useState<ModalTab>('history')
+  const panelRef = useRef<HTMLDivElement>(null)
+  const { pos, onPointerDown, onPointerMove, onPointerUp, onPointerCancel } =
+    useDraggable(panelRef)
+
+  useEffect(() => {
+    if (!open) return
+    function onKey(event: KeyboardEvent): void {
+      if (event.key === 'Escape') onClose()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [open, onClose])
+
+  if (!open) return null
 
   return (
-    <Modal open={open} onClose={onClose} title="Round history" className="max-w-2xl">
-      <Tabs options={TAB_OPTIONS} value={tab} onChange={setTab} size="sm" />
-      <div role="tabpanel" aria-label={tab === 'history' ? 'History' : 'Analysis'} className="mt-3">
-        {tab === 'history' ? <HistoryTable rounds={rounds} /> : <AnalysisPanel rounds={rounds} />}
+    <div
+      ref={panelRef}
+      role="dialog"
+      aria-label="Round history"
+      className={cn(
+        'panel animate-rise fixed z-50 flex max-h-[80vh] w-[min(92vw,42rem)] flex-col overflow-hidden bg-panel shadow-2xl',
+        // Only the OPENING position is CSS-centred — once `pos` exists (the
+        // panel has been dragged at least once) it is pinned by inline
+        // `left`/`top` instead, so the two must never both apply at once.
+        pos === null && 'top-20 left-1/2 -translate-x-1/2',
+      )}
+      style={pos ? { left: pos.x, top: pos.y } : undefined}
+    >
+      {/* The drag handle. `touch-none` stops a touch-drag here from also
+          scrolling the page underneath — the same reason a native app disables
+          scroll gestures while a window is being moved. */}
+      <div
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerCancel}
+        className="flex touch-none cursor-grab items-center justify-between gap-3 border-b border-line-soft px-4 py-3 active:cursor-grabbing"
+      >
+        <span className="flex items-center gap-2">
+          <GripHorizontal className="size-4 shrink-0 text-faint" aria-hidden />
+          <span className="text-base font-semibold text-ink">Round history</span>
+        </span>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close"
+          // `stopPropagation`: the button sits inside the drag handle's own
+          // hit area, and without this a click on it also registers as a
+          // zero-distance drag start on the header behind it.
+          onPointerDown={(event) => event.stopPropagation()}
+          className="shrink-0 rounded-md p-1 text-faint transition-colors hover:bg-elevated hover:text-ink"
+        >
+          <X className="size-4" />
+        </button>
       </div>
-    </Modal>
+
+      <div className="min-h-0 flex-1 overflow-y-auto p-4">
+        <Tabs options={TAB_OPTIONS} value={tab} onChange={setTab} size="sm" />
+        <div role="tabpanel" aria-label={tab === 'history' ? 'History' : 'Analysis'} className="mt-3">
+          {tab === 'history' ? <HistoryTable rounds={rounds} /> : <AnalysisPanel rounds={rounds} />}
+        </div>
+      </div>
+    </div>
   )
 }
 

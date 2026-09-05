@@ -301,7 +301,7 @@ export function CrashTrend({
       <div
         role="dialog"
         aria-label="Round trend chart"
-        className="animate-rise absolute top-full right-0 z-50 mt-2 w-[min(92vw,24rem)] rounded-card border border-line bg-panel p-3 shadow-2xl"
+        className="animate-rise absolute top-full right-0 z-50 mt-2 w-[min(92vw,20rem)] rounded-card border border-line bg-panel p-3 shadow-2xl"
       >
         <div className="mb-2 flex items-baseline justify-between gap-2">
           <h3 className="text-sm font-semibold text-ink">Trend</h3>

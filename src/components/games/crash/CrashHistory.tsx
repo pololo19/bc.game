@@ -384,7 +384,7 @@ function HistoryPanel({
       role="dialog"
       aria-label="Round history"
       className={cn(
-        'panel animate-rise fixed z-50 flex max-h-[80vh] w-[min(92vw,42rem)] flex-col overflow-hidden bg-panel shadow-2xl',
+        'panel animate-rise fixed z-50 flex max-h-[80vh] w-[min(92vw,28rem)] flex-col overflow-hidden bg-panel shadow-2xl',
         // Only the OPENING position is CSS-centred — once `pos` exists (the
         // panel has been dragged at least once) it is pinned by inline
         // `left`/`top` instead, so the two must never both apply at once.

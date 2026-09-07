@@ -211,7 +211,7 @@ export function CrashHistory({ history }: { history: CrashHistoryEntry[] }): Rea
               'grid size-9 place-items-center rounded-lg bg-elevated transition-colors sm:size-10',
               'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
               'disabled:cursor-not-allowed disabled:opacity-40',
-              trendOpen ? 'text-ink brightness-110' : 'text-muted hover:text-ink hover:brightness-110',
+              trendOpen ? 'text-brand brightness-110' : 'text-muted hover:text-ink hover:brightness-110',
             )}
           >
             {/* The reference's 3×3 dot grid rather than lucide's four panes. */}

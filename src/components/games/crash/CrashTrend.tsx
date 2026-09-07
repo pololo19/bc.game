@@ -1,7 +1,7 @@
 'use client'
 
-import { useEffect, useMemo, type ReactElement } from 'react'
-import { HelpCircle } from 'lucide-react'
+import { useEffect, useMemo, useRef, type ReactElement } from 'react'
+import { HelpCircle, X } from 'lucide-react'
 import { TRENBALL_GREEN_AT, TRENBALL_MOON_AT } from '@/lib/games/trenball'
 import { cn, formatMultiplier } from '@/lib/utils'
 
@@ -89,9 +89,6 @@ export const TIER_RANGE: Record<CrashTier, string> = {
 
 /** Low → high, so legends and summaries always list the bands in one order. */
 export const TIER_ORDER: readonly CrashTier[] = ['red', 'green', 'moon']
-
-/** Rounds the popover lists. Twenty is a screen's worth of trend at a glance. */
-const ROAD_LIMIT = 20
 
 /**
  * The round-id gutter on the board, and the inset the thread is drawn at. These
@@ -257,122 +254,74 @@ export function TrendBoard({
   )
 }
 
-/**
- * The Trend popover behind the grid button: the last rounds as a trend board,
- * split at the Green threshold — the same 2.00x line the Trenball picks pay on,
- * so the panel reads the bet rather than an arbitrary cut.
- *
- * It is a picture of the past and nothing more — see the explainer at the foot,
- * which says so in as many words.
- */
-export function CrashTrend({
-  history,
-  onClose,
-}: {
-  history: CrashRound[]
-  onClose: () => void
-}): ReactElement {
-  useEffect(() => {
-    function onKey(event: KeyboardEvent): void {
-      if (event.key === 'Escape') onClose()
+export function buildTrendRoad(history: CrashRound[]) {
+  const cells: { round: CrashRound; row: number; column: number; green: boolean }[] = []
+  const occupied = new Set<string>()
+  let start = -1, column = 0, row = 0
+  let previous: boolean | undefined
+  let tail = false
+  for (const round of [...history].sort((a, b) => a.roundIndex - b.roundIndex)) {
+    const green = round.crashPoint >= TRENBALL_GREEN_AT
+    if (green !== previous) {
+      column = ++start
+      row = 0
+      tail = false
+      while (occupied.has(column + ',' + row)) column = ++start
+    } else if (!tail && row < 5 && !occupied.has(column + ',' + (row + 1))) {
+      row++
+    } else {
+      tail = true
+      do { column++ } while (occupied.has(column + ',' + row))
     }
+    cells.push({ round, row, column, green })
+    occupied.add(column + ',' + row)
+    previous = green
+  }
+  return cells
+}
+
+export function CrashTrend({ history, onClose }: { history: CrashRound[]; onClose: () => void }): ReactElement {
+  const scroller = useRef<HTMLDivElement>(null)
+  const closeButton = useRef<HTMLButtonElement>(null)
+  const road = useMemo(() => buildTrendRoad(history), [history])
+  const columns = Math.max(14, ...road.map(cell => cell.column + 2))
+  const cells = new Map(road.map(cell => [cell.column + ',' + cell.row, cell]))
+  useEffect(() => {
+    const previousFocus = document.activeElement as HTMLElement | null
+    closeButton.current?.focus()
+    function onKey(event: KeyboardEvent) { if (event.key === 'Escape') onClose() }
     document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
+    return () => { document.removeEventListener('keydown', onKey); previousFocus?.focus() }
   }, [onClose])
-
-  // Newest first, which is the direction the board reads: the latest round is
-  // the top row. Sorted on a copy — `history` is a prop.
-  const road = useMemo(
-    () => [...history].sort((a, b) => b.roundIndex - a.roundIndex).slice(0, ROAD_LIMIT),
-    [history],
-  )
-
-  const counts = useMemo(() => {
-    const tally: Record<CrashTier, number> = { red: 0, green: 0, moon: 0 }
-    for (const round of road) tally[tierOf(round.crashPoint)] += 1
-    return tally
+  useEffect(() => {
+    if (scroller.current) scroller.current.scrollLeft = scroller.current.scrollWidth
   }, [road])
-
   return (
     <>
-      {/* Click-catcher: anywhere outside the panel dismisses it. */}
       <div className="fixed inset-0 z-40" onClick={onClose} aria-hidden />
-
-      <div
-        role="dialog"
-        aria-label="Round trend chart"
-        className="animate-rise absolute top-full right-0 z-50 mt-2 w-[min(92vw,20rem)] rounded-card border border-line bg-panel p-3 shadow-2xl"
-      >
-        <div className="mb-2 flex items-baseline justify-between gap-2">
+      <div role="dialog" aria-label="Round trend chart" className="animate-rise absolute top-full right-0 z-50 mt-2 w-[min(92vw,18rem)] rounded-2xl bg-panel p-2 shadow-2xl">
+        <div className="relative mb-2 flex h-5 items-center justify-center">
           <h3 className="text-sm font-semibold text-ink">Trend</h3>
-          <p className="tabular text-[11px] text-faint">
-            {road.length} {road.length === 1 ? 'round' : 'rounds'} · newest first
-          </p>
+          <button ref={closeButton} type="button" onClick={onClose} aria-label="Close trend chart" className="absolute right-0 grid size-6 place-items-center rounded text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-brand"><X className="size-4" aria-hidden /></button>
         </div>
-
-        {road.length === 0 ? (
-          <p className="py-3 text-xs text-faint">No rounds yet — the first result lands soon.</p>
-        ) : (
-          <>
-            <div className="overflow-hidden rounded-lg border border-line-soft bg-surface">
-              <TrendBoard rounds={road} threshold={TRENBALL_GREEN_AT} />
-            </div>
-
-            <ul className="mt-2 grid grid-cols-3 gap-1.5">
-              {TIER_ORDER.map((tier) => (
-                <li
-                  key={tier}
-                  className={cn(
-                    'flex flex-col gap-0.5 rounded-lg border px-2 py-1.5',
-                    TIER_CHIP[tier],
-                  )}
-                >
-                  <span className="flex items-center gap-1.5 leading-none">
-                    <span
-                      className={cn('size-1.5 shrink-0 rounded-full', TIER_DOT[tier])}
-                      aria-hidden
-                    />
-                    <span className={cn('text-[11px] font-semibold', TIER_TEXT[tier])}>
-                      {TIER_LABEL[tier]}
-                    </span>
-                  </span>
-                  <span className="tabular text-[10px] leading-none text-faint">
-                    {TIER_RANGE[tier]}
-                  </span>
-                  <span className="tabular text-[11px] leading-none text-muted">
-                    {counts[tier]} of {road.length}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-
-        {/*
-          Collapsed by default. The warning underneath matters, but it is two
-          paragraphs of reading in a popover people open to glance at a shape — a
-          <details> keeps it one click away and costs no state or keyboard work.
-        */}
-        <details className="group mt-2.5 rounded-lg bg-surface">
-          <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-lg px-2.5 py-2 text-[11px] font-semibold text-muted transition-colors hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand">
-            <HelpCircle className="size-3.5 shrink-0 text-faint" aria-hidden />
-            Understanding Trend Chart
-          </summary>
-
-          <div className="px-2.5 pb-2.5">
-            <p className="text-[11px] leading-relaxed text-muted">
-              One row per settled round, newest at the top. A round that crashed under{' '}
-              {formatMultiplier(TRENBALL_GREEN_AT)} sits in the left column and one that reached it
-              sits in the right, with the thread joining them in order — so alternation zig-zags and
-              a run down one side is a combo. The chip&rsquo;s colour is the band the round landed
-              in, the same three bands the Trenball picks pay on.
-            </p>
-            <p className="mt-1.5 text-[11px] leading-relaxed text-muted">
-              <span className="font-semibold text-ink">It has no predictive value.</span> This is a
-              drawing of results that have already settled. Every round&rsquo;s crash point comes
-              from its own independently committed seed, so a run down one side does not make the
-              other side due, and nothing on this chart changes the odds of the next round.
-            </p>
+        <div ref={scroller} className="no-scrollbar overflow-x-auto" tabIndex={0} aria-label="Round trends, oldest to newest. Scroll horizontally for earlier results.">
+          <div className="grid gap-[3px]" style={{ gridTemplateColumns: 'repeat(' + columns + ', 17px)', gridTemplateRows: 'repeat(6, 17px)', width: 'max-content' }}>
+            {Array.from({ length: columns * 6 }, (_, index) => {
+              const column = Math.floor(index / 6), row = index % 6
+              const cell = cells.get(column + ',' + row)
+              const label = cell ? 'Round #' + cell.round.roundIndex + ': ' + formatMultiplier(cell.round.crashPoint) + (cell.green ? ', 2.00x and above' : ', under 2.00x') : undefined
+              return <div key={index} style={{ gridColumn: column + 1, gridRow: row + 1 }} className="flex items-center justify-center rounded-[6px] bg-elevated/40" title={label}>
+                {cell && <span role="img" aria-label={label} className={cn('size-2.5 rounded-full', cell.green ? 'bg-brand' : 'bg-orange')} />}
+              </div>
+            })}
+          </div>
+        </div>
+        {road.length === 0 && <p className="px-1 pt-2 text-xs text-faint">No settled rounds yet.</p>}
+        <details className="mt-2">
+          <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded px-0.5 py-1 text-sm font-semibold text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-brand"><HelpCircle className="size-[18px] shrink-0" aria-hidden />Understanding Trend Chart</summary>
+          <div className="px-1 pb-1 pt-2 text-xs leading-relaxed text-muted">
+            <p>Each dot is a settled round: orange is under 2.00×; green is 2.00× or above, including 10× and higher. Read oldest to newest. Matching results stack downward. A color change starts a new column at the top. A streak continues right when it reaches the bottom or another dot.</p>
+            <p className="mt-2">Scroll horizontally for earlier results. Past results do not predict the next round.</p>
           </div>
         </details>
       </div>

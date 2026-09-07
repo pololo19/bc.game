@@ -6,11 +6,10 @@ import {
   useMemo,
   useRef,
   useState,
-  type PointerEvent as ReactPointerEvent,
   type ReactElement,
-  type RefObject,
 } from 'react'
 import Link from 'next/link'
+import { useDraggable } from './useDraggable'
 import { ChevronLeft, ChevronRight, Copy, Grip, GripHorizontal, History, X } from 'lucide-react'
 import { Tabs } from '@/components/ui/Tabs'
 import { toast } from '@/store/toast'
@@ -280,71 +279,6 @@ const TAB_OPTIONS: { value: ModalTab; label: string }[] = [
   { value: 'analysis', label: 'Analysis' },
 ]
 
-/** A point in viewport pixels — the panel's drag position once it has one. */
-interface DragPos {
-  x: number
-  y: number
-}
-
-const PANEL_MARGIN = 8
-
-/**
- * Drag-by-header, the way a desktop window works: press anywhere on the
- * header, the panel tracks the pointer from wherever it was grabbed (not from
- * its top-left corner, which would snap the panel under the cursor on the
- * first pixel of movement), and it stays fully on screen at every size.
- *
- * Pointer Events rather than mouse-only: one code path covers mouse, touch and
- * pen, and `setPointerCapture` keeps the drag tracking even if the pointer
- * crosses over another element mid-gesture.
- *
- * `pos` starts `null` — "no drag has happened yet, let CSS centre it" — so the
- * panel does not need to know its own size before first paint just to pick an
- * opening position. The first pointerdown reads the CURRENT on-screen rect and
- * adopts it as explicit pixel coordinates, which is what makes that first grab
- * seamless rather than a jump to some computed default.
- */
-function useDraggable(panelRef: RefObject<HTMLElement | null>) {
-  const [pos, setPos] = useState<DragPos | null>(null)
-  const grab = useRef<{ dx: number; dy: number } | null>(null)
-
-  const onPointerDown = useCallback(
-    (event: ReactPointerEvent<HTMLElement>) => {
-      const rect = panelRef.current?.getBoundingClientRect()
-      if (!rect) return
-      grab.current = { dx: event.clientX - rect.left, dy: event.clientY - rect.top }
-      setPos({ x: rect.left, y: rect.top })
-      event.currentTarget.setPointerCapture(event.pointerId)
-    },
-    [panelRef],
-  )
-
-  const onPointerMove = useCallback(
-    (event: ReactPointerEvent<HTMLElement>) => {
-      if (!grab.current) return
-      const rect = panelRef.current?.getBoundingClientRect()
-      const width = rect?.width ?? 0
-      const height = rect?.height ?? 0
-      const maxX = Math.max(PANEL_MARGIN, window.innerWidth - width - PANEL_MARGIN)
-      const maxY = Math.max(PANEL_MARGIN, window.innerHeight - height - PANEL_MARGIN)
-      setPos({
-        x: Math.min(Math.max(PANEL_MARGIN, event.clientX - grab.current.dx), maxX),
-        y: Math.min(Math.max(PANEL_MARGIN, event.clientY - grab.current.dy), maxY),
-      })
-    },
-    [panelRef],
-  )
-
-  const endDrag = useCallback((event: ReactPointerEvent<HTMLElement>) => {
-    grab.current = null
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId)
-    }
-  }, [])
-
-  return { pos, onPointerDown, onPointerMove, onPointerUp: endDrag, onPointerCancel: endDrag }
-}
-
 /**
  * The clock button's surface — a floating panel, not a modal: there is no
  * backdrop and no scroll lock, so the round history stays up WHILE the player
@@ -362,7 +296,7 @@ function HistoryPanel({
   onClose: () => void
   rounds: CrashRound[]
 }): ReactElement | null {
-  const [tab, setTab] = useState<ModalTab>('history')
+  const [tab, setTab] = useState<ModalTab>('analysis')
   const panelRef = useRef<HTMLDivElement>(null)
   const { pos, onPointerDown, onPointerMove, onPointerUp, onPointerCancel } =
     useDraggable(panelRef)
@@ -384,11 +318,11 @@ function HistoryPanel({
       role="dialog"
       aria-label="Round history"
       className={cn(
-        'panel animate-rise fixed z-50 flex max-h-[80vh] w-[min(92vw,28rem)] flex-col overflow-hidden bg-panel shadow-2xl',
+        'panel fixed z-50 flex max-h-[calc(100dvh-2rem)] w-[min(92vw,28rem)] flex-col overflow-hidden bg-panel shadow-2xl',
         // Only the OPENING position is CSS-centred — once `pos` exists (the
         // panel has been dragged at least once) it is pinned by inline
         // `left`/`top` instead, so the two must never both apply at once.
-        pos === null && 'top-20 left-1/2 -translate-x-1/2',
+        pos === null && 'top-[min(3.25rem,5vh)] left-1/2 -translate-x-1/2',
       )}
       style={pos ? { left: pos.x, top: pos.y } : undefined}
     >
@@ -400,7 +334,7 @@ function HistoryPanel({
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerCancel}
-        className="flex touch-none cursor-grab items-center justify-between gap-3 border-b border-line-soft px-4 py-3 active:cursor-grabbing"
+        className="flex touch-none select-none cursor-grab items-center justify-between gap-3 border-b border-line-soft px-4 py-3 active:cursor-grabbing"
       >
         <span className="flex items-center gap-2">
           <GripHorizontal className="size-4 shrink-0 text-faint" aria-hidden />
@@ -421,7 +355,7 @@ function HistoryPanel({
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
-        <Tabs options={TAB_OPTIONS} value={tab} onChange={setTab} size="sm" />
+        <Tabs options={TAB_OPTIONS} value={tab} onChange={setTab} size="sm" label="Round history views" className="bg-transparent p-1" />
         <div role="tabpanel" aria-label={tab === 'history' ? 'History' : 'Analysis'} className="mt-3">
           {tab === 'history' ? <HistoryTable rounds={rounds} /> : <AnalysisPanel rounds={rounds} />}
         </div>

@@ -1,9 +1,10 @@
 'use client'
 
 import { useEffect, useMemo, useRef, type ReactElement } from 'react'
-import { HelpCircle, X } from 'lucide-react'
+import { GripHorizontal, HelpCircle, X } from 'lucide-react'
 import { TRENBALL_GREEN_AT, TRENBALL_MOON_AT } from '@/lib/games/trenball'
 import { cn, formatMultiplier } from '@/lib/utils'
+import { useDraggable } from './useDraggable'
 
 /**
  * One settled round, as the crash feed publishes it.
@@ -281,6 +282,8 @@ export function buildTrendRoad(history: CrashRound[]) {
 }
 
 export function CrashTrend({ history, onClose }: { history: CrashRound[]; onClose: () => void }): ReactElement {
+  const panelRef = useRef<HTMLDivElement>(null)
+  const { pos, onPointerDown, onPointerMove, onPointerUp, onPointerCancel } = useDraggable(panelRef)
   const scroller = useRef<HTMLDivElement>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
   const road = useMemo(() => buildTrendRoad(history), [history])
@@ -298,11 +301,11 @@ export function CrashTrend({ history, onClose }: { history: CrashRound[]; onClos
   }, [road])
   return (
     <>
-      <div className="fixed inset-0 z-40" onClick={onClose} aria-hidden />
-      <div role="dialog" aria-label="Round trend chart" className="animate-rise absolute top-full right-0 z-50 mt-2 w-[min(92vw,18rem)] rounded-2xl bg-panel p-2 shadow-2xl">
-        <div className="relative mb-2 flex h-5 items-center justify-center">
+      <div ref={panelRef} role="dialog" aria-label="Round trend chart" className={cn('z-50 max-h-[calc(100dvh-1rem)] w-[min(92vw,18rem)] overflow-y-auto rounded-2xl border border-line-soft bg-panel p-2 shadow-2xl', pos ? 'fixed' : 'absolute top-full right-0 mt-2')} style={pos ? { left: pos.x, top: pos.y } : undefined}>
+        <div onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel} className="relative mb-2 flex h-6 touch-none select-none cursor-grab items-center justify-center active:cursor-grabbing">
+          <GripHorizontal className="absolute left-1 size-3.5 text-faint" aria-hidden />
           <h3 className="text-sm font-semibold text-ink">Trend</h3>
-          <button ref={closeButton} type="button" onClick={onClose} aria-label="Close trend chart" className="absolute right-0 grid size-6 place-items-center rounded text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-brand"><X className="size-4" aria-hidden /></button>
+          <button ref={closeButton} onPointerDown={event => event.stopPropagation()} type="button" onClick={onClose} aria-label="Close trend chart" className="absolute right-0 grid size-6 place-items-center rounded text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-brand"><X className="size-4" aria-hidden /></button>
         </div>
         <div ref={scroller} className="no-scrollbar overflow-x-auto" tabIndex={0} aria-label="Round trends, oldest to newest. Scroll horizontally for earlier results.">
           <div className="grid gap-[3px]" style={{ gridTemplateColumns: 'repeat(' + columns + ', 17px)', gridTemplateRows: 'repeat(6, 17px)', width: 'max-content' }}>

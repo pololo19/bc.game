@@ -79,7 +79,7 @@ export function WheelGame() {
                   key={i}
                   d={slicePath(i, sliceAngle)}
                   fill={sliceColor(multiplier)}
-                  stroke="var(--color-base)"
+                  stroke="var(--color-canvas)"
                   strokeWidth={0.6}
                 />
               ))}

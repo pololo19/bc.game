@@ -2,6 +2,8 @@ import type { NextConfig } from 'next'
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // Keep production builds from replacing a running development server's manifests.
+  distDir: process.env.NODE_ENV === 'development' ? '.next-dev' : '.next',
   /*
    * The Next dev tools badge sits at bottom-left by default, right on top of the
    * sidebar's footer — the currency row and the theme toggle. Nothing about the

@@ -38,7 +38,7 @@ export function Tabs<T extends string>({
           aria-selected={value === option.value}
           onClick={() => onChange(option.value)}
           className={cn(
-            'flex-1 rounded-md font-medium transition-colors',
+            'flex-1 rounded-md font-semibold transition-colors',
             size === 'sm' ? 'h-7 px-2 text-xs' : 'h-9 px-3 text-sm',
             value === option.value
               ? 'bg-elevated text-ink shadow-sm'

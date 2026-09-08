@@ -1,7 +1,7 @@
 'use client'
 
 import { create } from 'zustand'
-import { DEFAULT_CURRENCY } from '@/lib/currencies'
+import { DEFAULT_CURRENCY, isCurrency } from '@/lib/currencies'
 import type { VipTier } from '@/lib/vip'
 
 export interface SessionUser {
@@ -43,6 +43,7 @@ export const useSession = create<SessionState>((set, get) => ({
   refresh: async () => {
     try {
       const res = await fetch('/api/auth/me', { cache: 'no-store' })
+      if (!res.ok) throw new Error('Session service unavailable')
       const data = await res.json()
       set({ user: data.user, balances: data.balances ?? {}, loading: false })
     } catch {
@@ -51,6 +52,7 @@ export const useSession = create<SessionState>((set, get) => ({
   },
 
   setCurrency: (code) => {
+    if (!isCurrency(code)) return
     set({ currency: code })
     try {
       localStorage.setItem(CURRENCY_KEY, code)
@@ -74,7 +76,7 @@ export const useSession = create<SessionState>((set, get) => ({
 export function restoreCurrency() {
   try {
     const saved = localStorage.getItem(CURRENCY_KEY)
-    if (saved) useSession.setState({ currency: saved })
+    if (saved && isCurrency(saved)) useSession.setState({ currency: saved })
   } catch {
     /* ignore */
   }

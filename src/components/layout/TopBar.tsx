@@ -46,17 +46,9 @@ export function TopBar({ onMenu, onToggleChat, chatOpen }: Props) {
   const [menuOpen, setMenuOpen] = useState(false)
 
   return (
-    /*
-      THE BAR spans the full width of the window — border, blur and background
-      all read edge to edge. The ROW inside it does not: every page body below
-      is `mx-auto max-w-7xl p-4 sm:p-6` (see app/page.tsx and friends), so a row
-      that instead ran flex-1-to-the-edge put the button cluster well past the
-      right edge of the content on anything wider than that column, with a dead
-      gap between them. Mirroring the same `mx-auto max-w-7xl px-4 sm:px-6` here
-      is what lines the avatar up over the content's own right edge instead.
-    */
+    // Match the game container width and padding so account actions align with its right edge.
     <header className="sticky top-0 z-20 border-b border-line-soft bg-surface/95 backdrop-blur">
-      <div className="mx-auto flex h-header w-full max-w-7xl items-center gap-2 px-4 sm:px-6">
+      <div className="mx-auto flex h-header w-full max-w-7xl items-center justify-end gap-2 px-4 sm:px-6">
         <button
           onClick={onMenu}
           aria-label="Open menu"
@@ -65,7 +57,7 @@ export function TopBar({ onMenu, onToggleChat, chatOpen }: Props) {
           <Menu className="size-5" aria-hidden />
         </button>
 
-        <div className="flex-1" />
+        <Link href="/" className="mr-auto text-lg font-black tracking-tight md:hidden">LUCK<span className="text-brand">Y</span></Link>
 
         {loading ? (
           <div className="h-9 w-40 animate-pulse rounded-lg bg-elevated sm:h-10" />

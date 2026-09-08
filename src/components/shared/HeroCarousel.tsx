@@ -110,7 +110,7 @@ export function HeroCarousel(): ReactElement {
           >
             <BannerArt variant={slide.variant} className="absolute inset-0 size-full" />
             <div className={cn('absolute inset-0', SCRIM)} aria-hidden />
-            <div className="absolute inset-0 bg-base/45 sm:bg-transparent" aria-hidden />
+            <div className="absolute inset-0 bg-canvas/45 sm:bg-transparent" aria-hidden />
             <div className="relative flex h-full max-w-md flex-col justify-center gap-3 p-5 sm:max-w-lg sm:p-8 lg:p-10">
               <p
                 className={cn(

@@ -15,7 +15,7 @@ interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {
 const VARIANTS: Record<Variant, string> = {
   primary:
     'bg-brand text-black font-bold hover:bg-brand/90 active:bg-brand/80 disabled:bg-brand/40 disabled:text-black/50',
-  secondary: 'bg-elevated text-ink hover:bg-line border border-line',
+  secondary: 'bg-elevated text-ink font-bold hover:brightness-110',
   ghost: 'bg-transparent text-muted hover:bg-elevated hover:text-ink',
   danger: 'bg-danger text-white font-semibold hover:bg-danger/90',
   gold: 'bg-gold text-black font-bold hover:bg-gold/90',
@@ -24,8 +24,8 @@ const VARIANTS: Record<Variant, string> = {
 const SIZES: Record<Size, string> = {
   sm: 'h-8 px-3 text-xs rounded-lg',
   md: 'h-10 px-4 text-sm rounded-lg',
-  lg: 'h-12 px-5 text-sm rounded-xl',
-  xl: 'h-14 px-6 text-base rounded-xl',
+  lg: 'h-12 px-5 text-sm rounded-lg',
+  xl: 'h-12 px-6 text-sm rounded-lg',
 }
 
 export const Button = forwardRef<HTMLButtonElement, Props>(function Button(

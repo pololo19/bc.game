@@ -26,7 +26,7 @@ export const Input = forwardRef<HTMLInputElement, Props>(function Input(
       )}
       <span
         className={cn(
-          'flex items-center gap-2 rounded-lg border bg-surface px-3 transition-colors',
+          'flex items-center gap-2 rounded-lg border bg-canvas px-3 transition-colors',
           'focus-within:border-brand/60',
           error ? 'border-danger/60' : 'border-line',
           className,
@@ -36,7 +36,7 @@ export const Input = forwardRef<HTMLInputElement, Props>(function Input(
         <input
           ref={ref}
           id={inputId}
-          className="tabular no-spin h-10 w-full min-w-0 bg-transparent text-sm text-ink outline-none placeholder:text-faint"
+          className="tabular no-spin h-10 w-full min-w-0 bg-transparent text-sm font-semibold text-ink outline-none placeholder:text-faint"
           {...rest}
         />
         {suffix && <span className="shrink-0">{suffix}</span>}

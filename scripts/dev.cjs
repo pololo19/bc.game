@@ -1,0 +1,32 @@
+// One development server per checkout. Concurrent Next instances corrupt manifests.
+const fs = require('node:fs');
+const path = require('node:path');
+const net = require('node:net');
+const { spawn } = require('node:child_process');
+const root = path.resolve(__dirname, '..');
+const lock = path.join(root, '.dev-server.lock');
+try {
+  if (fs.existsSync(lock)) {
+    const pid = Number(fs.readFileSync(lock, 'utf8'));
+    let alive = false;
+    if (Number.isInteger(pid) && pid > 0) {
+      try { process.kill(pid, 0); alive = true; } catch (error) { if (error.code !== 'ESRCH') alive = true; }
+    }
+    if (alive) throw new Error('A development server is already running for this project. Stop it before restarting.');
+    fs.unlinkSync(lock);
+  }
+  fs.writeFileSync(lock, String(process.pid), { flag: 'wx' });
+} catch (error) { console.error(error.message); process.exit(1); }
+function unlock() { try { if (fs.readFileSync(lock, 'utf8') === String(process.pid)) fs.unlinkSync(lock); } catch {} }
+process.on('exit', unlock);
+const args = process.argv.slice(2);
+const portFlag = args.findIndex(arg => arg === '--port' || arg === '-p');
+const port = Number(portFlag >= 0 ? args[portFlag + 1] : process.env.PORT || 3000);
+const probe = net.createServer();
+probe.once('error', () => { console.error(`Port ${port} is already in use. Stop the existing server before running npm run dev.`); process.exitCode = 1; });
+probe.listen(port, () => probe.close(() => {
+  const child = spawn(process.execPath, [require.resolve('next/dist/bin/next'), 'dev', '--port', String(port), ...args], { cwd: root, stdio: 'inherit' });
+  child.on('error', error => { console.error(error.message); process.exitCode = 1; });
+  child.on('exit', code => { process.exitCode = code ?? 0; });
+  for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => child.kill(signal));
+}));

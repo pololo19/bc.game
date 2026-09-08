@@ -129,7 +129,7 @@ export function CrashHistory({ history }: { history: CrashHistoryEntry[] }): Rea
          * `bg-elevated` is the ONLY tone that gives this bar a ground here: it
          * lives inside a `.panel`, and `--color-surface` holds the same value as
          * `--color-panel` in both themes, so a surface-toned rail is invisible,
-         * while `bg-base` is a single shade off it. Elevated is a step UP from
+         * while `bg-canvas` is a single shade off it. Elevated is a step UP from
          * the card, which is the reference's relationship to its canvas too.
          * The clock button then steps back to `bg-panel` — our palette has no
          * fourth tone above elevated, so the inset tile reads by contrast in the

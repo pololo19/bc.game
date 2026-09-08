@@ -9,8 +9,9 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react'
-import { ChevronLeft, ChevronRight, Minus, Plus, Settings2, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Minus, Plus, Settings2, Eye, HelpCircle, X } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
+import { Modal } from '@/components/ui/Modal'
 import { Tabs } from '@/components/ui/Tabs'
 import { HOUSE_EDGE } from '@/lib/constants'
 import { CURRENCIES, DECIMALS, fromMinor, toMinor } from '@/lib/currencies'
@@ -30,6 +31,9 @@ import { cn, formatMultiplier } from '@/lib/utils'
 
 type Phase = 'betting' | 'running' | 'crashed'
 type Mode = 'manual' | 'auto'
+type ScriptKind = 'Simple' | 'Martingale' | 'Payout Martingale' | 'Custom'
+const BUILTIN_SCRIPTS: ScriptKind[] = ['Simple', 'Martingale', 'Payout Martingale']
+
 type ProgressionMode = 'reset' | 'increase'
 
 export interface CrashBetRequest {
@@ -39,16 +43,18 @@ export interface CrashBetRequest {
 
 interface Props {
   phase: Phase
+  roundId: string
   /**
    * Manual or Auto. Owned by the parent because the tab that switches it lives
    * in one bar with the Trenball switch, the way BC.Game lays the board out.
    */
   mode: Mode
+  active?: boolean
   multiplier: number
   hasBet: boolean
   myBet: { wager: string; autoCashout: number | null; cashedOutAt: number | null } | null
   busy: boolean
-  lastOutcome: { won: boolean; multiplier: number } | null
+  lastOutcome: { won: boolean; multiplier: number; roundId: string; payout: string } | null
   /**
    * A manual bet committed while the round was in play, waiting for the next
    * betting window — BC.Game's "Bet (Next Round)". The parent owns the queue
@@ -180,6 +186,9 @@ interface Progression {
 }
 
 interface AutoEngine {
+  script: ScriptKind
+  baseCashout: number | null
+  currency: string
   running: boolean
   /** false = run until stopped. */
   limited: boolean
@@ -193,6 +202,9 @@ interface AutoEngine {
   pendingStake: bigint
   /** True between placing a bet and settling it. */
   pending: boolean
+  pendingRound: string | null
+  placing: boolean
+  completed: number
   profit: bigint
   step: bigint
   autoCashout: number | null
@@ -203,15 +215,21 @@ interface AutoEngine {
 }
 
 interface AutoView {
+  currency: string
   running: boolean
   limited: boolean
   remaining: number
   profit: bigint
   nextStake: bigint
+  pending: boolean
+  completed: number
 }
 
 function idleEngine(): AutoEngine {
   return {
+    script: 'Simple',
+    baseCashout: null,
+    currency: 'USDT',
     running: false,
     limited: false,
     remaining: 0,
@@ -219,6 +237,9 @@ function idleEngine(): AutoEngine {
     stake: 0n,
     pendingStake: 0n,
     pending: false,
+    pendingRound: null,
+    placing: false,
+    completed: 0,
     profit: 0n,
     step: 1n,
     autoCashout: null,
@@ -233,7 +254,9 @@ function idleEngine(): AutoEngine {
 
 export function CrashControls({
   phase,
+  roundId,
   mode,
+  active = true,
   multiplier,
   hasBet,
   myBet,
@@ -268,6 +291,11 @@ export function CrashControls({
   const [stakeText, setStakeText] = useState('1')
   const [cashoutText, setCashoutText] = useState('2.00')
 
+  const [scriptEditor, setScriptEditor] = useState<ScriptKind | null>(null)
+  const [customName, setCustomName] = useState('My script')
+  const [hasCustomScript, setHasCustomScript] = useState(false)
+  const [runningScript, setRunningScript] = useState<ScriptKind | null>(null)
+
   // Autobet configuration.
   const [betCount, setBetCount] = useState('0')
   const [onWinMode, setOnWinMode] = useState<ProgressionMode>('reset')
@@ -284,17 +312,20 @@ export function CrashControls({
   const [armed, setArmed] = useState(false)
 
   const [auto, setAuto] = useState<AutoView>({
+    currency: config.code,
     running: false,
     limited: false,
     remaining: 0,
     profit: 0n,
     nextStake: 0n,
+    pending: false,
+    completed: 0,
   })
 
   const engine = useRef<AutoEngine>(idleEngine())
   const prevPhase = useRef<Phase | null>(null)
-  /** True once autobet has placed (or tried to place) in this betting window. */
-  const actedThisRound = useRef(false)
+  /** Round ID claimed before submitting, so repeated snapshots cannot place twice. */
+  const actedThisRound = useRef<string | null>(null)
   /** The outcome object we have already folded in, so we never count it twice. */
   const settledOutcome = useRef<Props['lastOutcome']>(null)
 
@@ -315,19 +346,22 @@ export function CrashControls({
    * about their dependencies (`phase` only) without ever reading stale values.
    * Declared before those effects so it always syncs first on a commit.
    */
-  const latest = useRef({ hasBet, currency: config.code, onBet, lastOutcome, step })
+  const latest = useRef({ hasBet, currency: config.code, onBet, lastOutcome, step, phase, roundId, balanceMinor, queued, active, mode, user })
   useEffect(() => {
-    latest.current = { hasBet, currency: config.code, onBet, lastOutcome, step }
+    latest.current = { hasBet, currency: config.code, onBet, lastOutcome, step, phase, roundId, balanceMinor, queued, active, mode, user }
   })
 
   const publish = useCallback(() => {
     const e = engine.current
     setAuto({
+      currency: e.currency,
       running: e.running,
       limited: e.limited,
       remaining: e.remaining,
       profit: e.profit,
       nextStake: e.stake,
+      pending: e.pending || e.placing,
+      completed: e.completed,
     })
   }, [])
 
@@ -336,7 +370,6 @@ export function CrashControls({
       const e = engine.current
       if (!e.running) return
       e.running = false
-      e.pending = false
       publish()
       if (!message) return
       if (tone === 'error') toast.error(message)
@@ -347,19 +380,25 @@ export function CrashControls({
 
   /** Fold one resolved round into the session: P/L, next stake, limits. */
   const settleRound = useCallback(
-    (outcome: { won: boolean; multiplier: number }) => {
+    (outcome: NonNullable<Props['lastOutcome']>) => {
       const e = engine.current
-      if (!e.running || !e.pending) return
+      if (!e.pending || outcome.roundId !== e.pendingRound) return
       e.pending = false
       settledOutcome.current = outcome
 
       const staked = e.pendingStake
-      const delta = outcome.won ? payoutOf(staked, outcome.multiplier) - staked : -staked
+      const delta = (parseMinor(outcome.payout) ?? 0n) - staked
+      e.completed += 1
       e.profit += delta
 
+      if (e.script === 'Payout Martingale' && e.baseCashout !== null) {
+        e.autoCashout = outcome.won ? e.baseCashout : Math.min(MAX_CASHOUT, (e.autoCashout ?? e.baseCashout) * 2)
+      }
       const rule = outcome.won ? e.onWin : e.onLoss
       e.stake =
         rule.mode === 'reset' ? clampStake(e.base, e.step) : growStake(staked, rule.percent, e.step)
+
+      if (!e.running) { publish(); return }
 
       if (e.stopProfit !== null && e.profit >= e.stopProfit) {
         publish()
@@ -384,33 +423,50 @@ export function CrashControls({
   /** Place exactly one autobet for the current betting window. */
   const placeAutoBet = useCallback(async () => {
     const e = engine.current
-    if (!e.running || e.pending || actedThisRound.current) return
+    if (!e.running || e.pending || e.placing || actedThisRound.current === latest.current.roundId) return
+    if (!latest.current.active || latest.current.mode !== 'auto' || !latest.current.user) return
+    if (latest.current.phase !== 'betting' || !latest.current.roundId || latest.current.queued) return
     if (latest.current.hasBet) return // a manual bet already owns this round
     if (e.limited && e.remaining <= 0) {
       stopAuto('Autobet finished.')
       return
     }
     // Claimed synchronously: an await below must not let a second call through.
-    actedThisRound.current = true
+    actedThisRound.current = latest.current.roundId
 
     const stake = clampStake(e.stake, e.step)
     e.stake = stake
+    if (e.stopLoss !== null && stake - e.profit >= e.stopLoss) {
+      stopAuto('Autobet stopped — the next bet would reach the loss limit.')
+      return
+    }
+    if (stake > latest.current.balanceMinor) {
+      stopAuto('Autobet stopped — insufficient balance.', 'error')
+      return
+    }
+    e.placing = true
+    e.pendingRound = latest.current.roundId
+    publish()
     const ok = await latest.current.onBet({
       stake: fromMinor(stake, latest.current.currency),
       autoCashout: e.autoCashout,
     })
     // A Stop→Start during the round-trip installs a *new* engine object; the
     // identity check keeps this reply from landing on the wrong session.
-    if (engine.current !== e || !e.running) return
+    if (engine.current !== e) return
+    e.placing = false
     if (!ok) {
       stopAuto('Autobet stopped — the bet could not be placed.', 'error')
+      publish()
       return
     }
     e.pending = true
     e.pendingStake = stake
     if (e.limited) e.remaining = Math.max(0, e.remaining - 1)
     publish()
-  }, [publish, stopAuto])
+    const outcome = latest.current.lastOutcome
+    if (outcome && outcome.roundId === e.pendingRound) settleRound(outcome)
+  }, [publish, settleRound, stopAuto])
 
   /*
    * Settle as soon as the parent reports an outcome. The betting-transition
@@ -419,7 +475,7 @@ export function CrashControls({
   useEffect(() => {
     if (!lastOutcome || lastOutcome === settledOutcome.current) return
     const e = engine.current
-    if (!e.running || !e.pending) return
+    if (!e.pending) return
     settleRound(lastOutcome)
   }, [lastOutcome, settleRound])
 
@@ -431,26 +487,26 @@ export function CrashControls({
   useEffect(() => {
     const previous = prevPhase.current
     prevPhase.current = phase
-    if (previous === phase) return
+    if (previous === phase && actedThisRound.current === roundId) return
     if (phase !== 'betting') return
 
-    actedThisRound.current = false
     const e = engine.current
-    if (!e.running) return
 
     if (e.pending) {
       const outcome = latest.current.lastOutcome
-      if (outcome && outcome !== settledOutcome.current) {
+      if (outcome && outcome !== settledOutcome.current && outcome.roundId === e.pendingRound) {
         settleRound(outcome)
       } else {
         // We wagered but nothing came back to settle against — refuse to guess.
+        e.pending = false
+        publish()
         stopAuto('Autobet stopped — the last round could not be settled.', 'error')
       }
       if (!engine.current.running) return
     }
 
     void placeAutoBet()
-  }, [phase, placeAutoBet, settleRound, stopAuto])
+  }, [phase, roundId, placeAutoBet, settleRound, stopAuto, publish])
 
   // A fresh round, or a different amount, re-arms the large-bet confirmation.
   useEffect(() => {
@@ -462,6 +518,10 @@ export function CrashControls({
     stopAuto('Autobet stopped — currency changed.')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [config.code])
+
+  useEffect(() => {
+    if (!user || mode !== 'auto' || !active) stopAuto('Autobet stopped.')
+  }, [user, mode, active, stopAuto])
 
   /* --------------------------------------------------------------- actions */
 
@@ -495,7 +555,10 @@ export function CrashControls({
     await onBet({ stake: fromMinor(clampStake(stakeMinor, step), config.code), autoCashout: cashout })
   }
 
-  function startAuto() {
+  function startAuto(script: ScriptKind = 'Custom') {
+    if (!user) { openAuth('login'); return }
+    if (engine.current.running || engine.current.pending || engine.current.placing || busy || queued) return
+    if (cashout === null) { toast.error('Enter an auto cash out of at least 1.01×'); return }
     if (stakeMinor === null || stakeMinor < step) {
       toast.error('Enter a base bet amount')
       return
@@ -507,7 +570,12 @@ export function CrashControls({
     const base = clampStake(stakeMinor, step)
     const count = parseCount(betCount)
 
+    setScriptEditor(null)
+    setRunningScript(script)
     engine.current = {
+      script,
+      baseCashout: cashout,
+      currency: config.code,
       running: true,
       limited: count > 0,
       remaining: count,
@@ -515,13 +583,16 @@ export function CrashControls({
       stake: base,
       pendingStake: 0n,
       pending: false,
+      pendingRound: null,
+      placing: false,
+      completed: 0,
       profit: 0n,
       step,
       autoCashout: cashout,
-      onWin: { mode: onWinMode, percent: parsePercent(onWinPercent) },
-      onLoss: { mode: onLossMode, percent: parsePercent(onLossPercent) },
-      stopProfit: parseMinor(stopProfitText),
-      stopLoss: parseMinor(stopLossText),
+      onWin: { mode: script === 'Custom' ? onWinMode : 'reset', percent: parsePercent(onWinPercent) },
+      onLoss: { mode: script === 'Custom' ? onLossMode : script === 'Martingale' ? 'increase' : 'reset', percent: script === 'Martingale' ? 100 : parsePercent(onLossPercent) },
+      stopProfit: (parseMinor(stopProfitText) ?? 0n) > 0n ? parseMinor(stopProfitText) : null,
+      stopLoss: (parseMinor(stopLossText) ?? 0n) > 0n ? parseMinor(stopLossText) : null,
     }
     // Never settle against an outcome that predates this session.
     settledOutcome.current = lastOutcome
@@ -564,15 +635,7 @@ export function CrashControls({
       Cash out {formatMultiplier(multiplier)}
     </Button>
   ) : mode === 'auto' ? (
-    <Button
-      size="xl"
-      variant={auto.running ? 'danger' : 'primary'}
-      className="w-full"
-      onClick={() => (auto.running ? stopAuto('Autobet stopped.') : startAuto())}
-      disabled={!auto.running && (overBalance || stakeMinor === null)}
-    >
-      {auto.running ? 'Stop autobet' : 'Start autobet'}
-    </Button>
+    <Button size="xl" variant="gold" className="w-full" disabled>Cash Out</Button>
   ) : queued ? (
     <Button size="xl" variant="secondary" className="w-full" onClick={() => onCancelQueue?.()}>
       {manualLabel}
@@ -589,50 +652,8 @@ export function CrashControls({
     </Button>
   )
 
-  return (
-    <div className="flex w-full flex-col">
-      {/*
-        The bar runs the full width under the chart, as on BC.Game: one centred
-        action, then amount and auto cash out side by side. Nothing a player
-        needs mid-round is more than a glance from the curve.
-      */}
-      <div className="flex flex-col items-center gap-2 px-4 pt-4">
-        <div className="w-full max-w-sm">{primary}</div>
-
-        {mode === 'auto' && canCashout && auto.running && (
-          <Button
-            size="sm"
-            variant="secondary"
-            className="w-full max-w-sm"
-            onClick={() => stopAuto('Autobet stopped.')}
-          >
-            Stop autobet
-          </Button>
-        )}
-
-        {queued && (
-          <p className="text-xs text-muted">
-            Queued for the next round —{' '}
-            <span className="tabular text-ink">
-              {stakeText || '0'} {config.code}
-            </span>
-          </p>
-        )}
-
-        {holding && myBet !== null && (
-          <p className="text-xs text-muted">
-            Riding{' '}
-            <span className="tabular text-ink">
-              {myBet.wager} {config.code}
-            </span>
-            {livePayout && (
-              <span className="tabular ml-2 font-semibold text-brand">+{livePayout}</span>
-            )}
-          </p>
-        )}
-      </div>
-
-      <div className="grid gap-x-6 gap-y-4 p-4 sm:grid-cols-2">
+  const amountControls = (
+<fieldset disabled={auto.running || auto.pending} className="grid min-w-0 gap-x-6 gap-y-4 p-4 disabled:opacity-60 sm:grid-cols-2">
         {/* Amount ---------------------------------------------------------- */}
         <div>
           <div className="mb-1.5 flex items-center justify-between text-xs font-medium text-muted">
@@ -755,29 +776,91 @@ export function CrashControls({
             ))}
           </div>
         </div>
+      </fieldset>
+  )
+
+  return (
+    <div className="flex w-full flex-col">
+      {/*
+        The bar runs the full width under the chart, as on BC.Game: one centred
+        action, then amount and auto cash out side by side. Nothing a player
+        needs mid-round is more than a glance from the curve.
+      */}
+      <div className="flex flex-col items-center gap-2 px-4 pt-4">
+        <div className="w-full max-w-sm">{primary}</div>
+
+        {mode === 'auto' && canCashout && auto.running && (
+          <Button
+            size="sm"
+            variant="secondary"
+            className="w-full max-w-sm"
+            onClick={() => stopAuto('Autobet stopped.')}
+          >
+            Stop autobet
+          </Button>
+        )}
+
+        {queued && (
+          <p className="text-xs text-muted">
+            Queued for the next round —{' '}
+            <span className="tabular text-ink">
+              {stakeText || '0'} {config.code}
+            </span>
+          </p>
+        )}
+
+        {holding && myBet !== null && (
+          <p className="text-xs text-muted">
+            Riding{' '}
+            <span className="tabular text-ink">
+              {myBet.wager} {config.code}
+            </span>
+            {livePayout && (
+              <span className="tabular ml-2 font-semibold text-brand">+{livePayout}</span>
+            )}
+          </p>
+        )}
       </div>
+
+      {mode === 'manual' && amountControls}
 
       {/* Autobet ----------------------------------------------------------- */}
       {mode === 'auto' && (
-        <div className="flex flex-col gap-3 border-t border-line-soft p-4">
-          {auto.running && (
-            <div className="grid grid-cols-3 gap-2 rounded-lg border border-brand/30 bg-brand/5 p-2.5 text-center sm:max-w-md">
+        <div className="flex flex-col gap-2 px-3 pb-3 pt-3">
+          <div className="grid gap-2 sm:grid-cols-2">
+            {[...BUILTIN_SCRIPTS, ...(hasCustomScript ? ['Custom' as const] : [])].map(script => (
+              <div key={script} className="flex h-10 min-w-0 items-center gap-2 rounded-lg bg-surface py-1 pl-4 pr-1">
+                <span className="flex-1 truncate text-sm text-muted">{script === 'Custom' ? customName : script}</span>
+                <button type="button" aria-label={'View ' + script + ' script'} onClick={() => setScriptEditor(scriptEditor === script ? null : script)} className="grid size-8 place-items-center rounded text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-brand"><Eye className="size-5" /></button>
+                <button type="button" disabled={(auto.pending && !auto.running) || ((auto.running || auto.pending) && runningScript !== script)} onClick={() => auto.running && runningScript === script ? stopAuto('Autobet stopped.') : startAuto(script)} className="h-8 min-w-12 rounded-md bg-elevated px-3 text-xs font-bold text-ink disabled:opacity-40 hover:brightness-110 focus-visible:outline-2 focus-visible:outline-brand">{runningScript === script && auto.running ? 'Stop' : runningScript === script && auto.pending ? 'Wait' : 'Run'}</button>
+              </div>
+            ))}
+            <button type="button" disabled={auto.running || auto.pending} onClick={() => { setHasCustomScript(true); setScriptEditor('Custom') }} className="h-10 rounded-lg bg-elevated text-sm font-bold text-ink hover:brightness-110 disabled:opacity-40">Add a script</button>
+          </div>
+          <p className="flex items-start gap-1.5 pt-1 text-xs leading-relaxed text-muted"><HelpCircle className="mt-0.5 size-4 shrink-0" />Use of scripts is optional. You are responsible for the bets they place.<button type="button" onClick={() => setScriptEditor(scriptEditor ? null : 'Simple')} className="shrink-0 font-semibold text-brand">Help?</button></p>
+          {(auto.running || auto.pending || auto.completed > 0) && <p className="text-xs text-muted" role="status">{auto.running ? (auto.pending ? 'Auto Bet active' : 'Waiting for next round') : auto.pending ? 'Stopping after current bet' : 'Auto Bet stopped'} · {auto.currency}</p>}
+          {(auto.running || auto.pending || auto.completed > 0) && (
+            <div className="grid grid-cols-4 gap-2 rounded-lg border border-line bg-surface p-3 text-center">
+              <Stat label="Played" value={String(auto.completed)} />
               <Stat label="Bets left" value={auto.limited ? String(auto.remaining) : '∞'} />
               <Stat
                 label="Profit"
-                value={fromMinor(auto.profit, config.code)}
+                value={fromMinor(auto.profit, auto.currency)}
                 tone={auto.profit > 0n ? 'brand' : auto.profit < 0n ? 'danger' : 'ink'}
               />
-              <Stat label="Next bet" value={fromMinor(auto.nextStake, config.code)} />
+              <Stat label="Next bet" value={fromMinor(auto.nextStake, auto.currency)} />
             </div>
           )}
 
           {/*
-            Two columns until the viewport is very wide: this card is only about
-            half the page, so a 4-up row at `xl` wraps every label inside it.
+            Keep the win/loss rules paired, followed by the two session limits.
           */}
-          <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">
-            <Field label="Number of bets" hint={<span className="text-faint">0 = until stopped</span>}>
+          {scriptEditor !== null && <Modal open onClose={() => setScriptEditor(null)} title={scriptEditor === 'Custom' ? 'Custom script' : scriptEditor} className="max-w-lg">
+          {amountControls}
+          <p className="mb-3 text-xs text-muted">{scriptEditor === 'Simple' ? 'Repeats your base amount and cash-out target each round.' : scriptEditor === 'Martingale' ? 'Doubles the bet after a loss and resets to the base amount after a win.' : scriptEditor === 'Payout Martingale' ? 'Keeps the bet amount fixed, doubles the cash-out target after a loss, and resets it after a win.' : 'Name your script and configure its bet progression and session limits below.'}</p>
+          {scriptEditor === 'Custom' && <input aria-label="Script name" value={customName} onChange={event => setCustomName(event.target.value)} disabled={auto.running || auto.pending} className="mb-3 h-9 w-full rounded-lg bg-surface px-3 text-sm text-ink" />}
+          <fieldset disabled={auto.running || auto.pending} className="grid min-w-0 gap-3 disabled:opacity-60 sm:grid-cols-2">
+            <div className="sm:col-span-2"><Field label="Number of bets" hint={<span className="text-faint">0 = until stopped</span>}>
               <BoxedInput
                 ariaLabel="Number of bets"
                 value={betCount}
@@ -789,31 +872,31 @@ export function CrashControls({
                   </span>
                 }
               />
-            </Field>
+            </Field></div>
 
-            <ProgressionField
+            {scriptEditor === 'Custom' && <ProgressionField
               label="On win"
               mode={onWinMode}
               percent={onWinPercent}
               disabled={auto.running}
               onModeChange={setOnWinMode}
               onPercentChange={(v) => setOnWinPercent(sanitiseDecimal(v))}
-            />
-            <ProgressionField
+            />}
+            {scriptEditor === 'Custom' && <ProgressionField
               label="On loss"
               mode={onLossMode}
               percent={onLossPercent}
               disabled={auto.running}
               onModeChange={setOnLossMode}
               onPercentChange={(v) => setOnLossPercent(sanitiseDecimal(v))}
-            />
+            />}
 
-            <div className="grid grid-cols-2 gap-2">
-              <Field label="Stop on profit">
+            <div className="grid grid-cols-2 gap-3 sm:col-span-2">
+              <Field label="Stop on win">
                 <BoxedInput
-                  ariaLabel="Stop on profit"
+                  ariaLabel="Stop on win"
                   value={stopProfitText}
-                  placeholder="—"
+                  placeholder="0.00"
                   disabled={auto.running}
                   onChange={(v) => setStopProfitText(sanitiseDecimal(v))}
                   suffix={
@@ -827,7 +910,7 @@ export function CrashControls({
                 <BoxedInput
                   ariaLabel="Stop on loss"
                   value={stopLossText}
-                  placeholder="—"
+                  placeholder="0.00"
                   disabled={auto.running}
                   onChange={(v) => setStopLossText(sanitiseDecimal(v))}
                   suffix={
@@ -838,12 +921,18 @@ export function CrashControls({
                 />
               </Field>
             </div>
+          </fieldset>
+          <p className="text-[11px] text-faint">0 means no limit. Stop on win uses net session profit. Stop on loss checks the next stake before betting. Stopping leaves an accepted bet active until it settles.</p>
+          <div className="mt-4 flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setScriptEditor(null)}>Done</Button>
+            <Button disabled={auto.pending && !auto.running} onClick={() => auto.running ? stopAuto('Autobet stopped.') : startAuto(scriptEditor)}>{auto.running ? 'Stop' : 'Run script'}</Button>
           </div>
+          </Modal>}
         </div>
       )}
 
       {/* Settings ---------------------------------------------------------- */}
-      <div className="border-t border-line-soft px-4 py-2.5">
+      {mode === 'manual' && <div className="border-t border-line-soft px-4 py-2.5">
         <button
           type="button"
           aria-expanded={settingsOpen}
@@ -864,7 +953,7 @@ export function CrashControls({
             <Toggle label="Show profit on win" checked={showProfit} onChange={setShowProfit} />
           </div>
         )}
-      </div>
+      </div>}
     </div>
   )
 }

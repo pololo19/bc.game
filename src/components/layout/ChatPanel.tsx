@@ -77,7 +77,7 @@ export function ChatPanel({ open, onClose }: Props) {
   if (!open) return null
 
   return (
-    <aside className="fixed inset-y-0 right-0 z-30 flex w-full max-w-sm flex-col border-l border-line-soft bg-surface md:sticky md:top-0 md:z-0 md:h-dvh md:w-80">
+    <aside className="fixed top-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] right-0 z-40 flex w-full max-w-sm flex-col border-l border-line-soft bg-surface lg:sticky lg:top-0 lg:z-0 lg:h-dvh lg:w-80">
       <div className="flex h-header shrink-0 items-center justify-between border-b border-line-soft px-4">
         <h2 className="text-sm font-semibold">
           Chat <span className="ml-1 text-xs font-normal text-faint">English</span>
@@ -118,7 +118,7 @@ export function ChatPanel({ open, onClose }: Props) {
       </div>
 
       <form onSubmit={send} className="shrink-0 border-t border-line-soft p-3">
-        <div className="flex items-center gap-2 rounded-lg border border-line bg-base px-3 focus-within:border-brand/60">
+        <div className="flex items-center gap-2 rounded-lg border border-line bg-canvas px-3 focus-within:border-brand/60">
           <input
             value={draft}
             onChange={(e) => setDraft(e.target.value)}

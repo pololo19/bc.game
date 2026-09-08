@@ -173,7 +173,7 @@ function rowBase(active: boolean, collapsed: boolean) {
   return cn(
     'flex items-center gap-3 rounded-lg py-2 text-sm font-medium transition-colors',
     'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
-    active ? 'bg-elevated text-ink' : 'text-muted hover:bg-elevated/60 hover:text-ink',
+    active ? 'bg-elevated text-ink shadow-[inset_3px_0_var(--color-brand)]' : 'text-muted hover:bg-elevated/60 hover:text-ink',
     collapsed && 'lg:justify-center',
   )
 }
@@ -489,10 +489,10 @@ export function Sidebar({ open, onClose, collapsed, onToggleCollapse }: Props) {
           // `dark-rail` (globals.css) pins every --color-* token this subtree
           // reads to its dark values, so the rail stays this shade under the
           // light theme too — see the comment on that rule for why a class
-          // does the job here instead of a repainted `bg-base`.
-          'dark-rail fixed inset-y-0 left-0 z-40 flex w-60 shrink-0 flex-col border-r border-line-soft bg-base shadow-2xl transition-[width,transform] duration-200',
+          // does the job here instead of a repainted `bg-canvas`.
+          'dark-rail fixed inset-y-0 left-0 z-40 flex w-56 shrink-0 flex-col border-r border-line-soft bg-canvas shadow-2xl transition-[width,transform] duration-200',
           'lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0 lg:shadow-none',
-          open ? 'translate-x-0' : '-translate-x-full',
+          open ? 'translate-x-0' : 'invisible -translate-x-full lg:visible',
           collapsed && 'lg:w-16',
         )}
       >

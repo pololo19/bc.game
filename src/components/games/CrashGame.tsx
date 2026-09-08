@@ -9,8 +9,6 @@ import {
   useState,
   type ReactElement,
 } from 'react'
-import Link from 'next/link'
-import { ShieldCheck } from 'lucide-react'
 import { CrashChart, type CrashCashoutLabel, type CrashOwnCashout } from './crash/CrashChart'
 import { CrashControls, type CrashBetRequest } from './crash/CrashControls'
 import { CrashHistory } from './crash/CrashHistory'
@@ -84,6 +82,8 @@ interface CrashState {
 }
 
 interface Outcome {
+  roundId: string
+  payout: string
   won: boolean
   multiplier: number
 }
@@ -358,7 +358,7 @@ export function CrashGame(): ReactElement {
 
     const mine = username ? state.players.find((p) => p.username === username) : undefined
     if (!mine) return
-    setOutcome({ won: mine.cashedOutAt !== null, multiplier: mine.cashedOutAt ?? 0 })
+    setOutcome({ won: mine.cashedOutAt !== null, multiplier: mine.cashedOutAt ?? 0, roundId: state.roundId, payout: mine.payout })
     // An auto cash-out is credited server-side, so the header has to be re-read
     // rather than patched from a response we never saw.
     void refresh()
@@ -435,19 +435,7 @@ export function CrashGame(): ReactElement {
         {/* The board: chart, then everything you bet with, in one card. */}
         <div className="panel flex min-w-0 flex-1 flex-col overflow-hidden">
           <div className="flex flex-col gap-2 p-3">
-            {state && (
-              <Link
-                href="/fairness"
-                title={`Round #${state.roundIndex} commitment: ${state.hash}`}
-                className="flex items-center gap-1.5 self-start text-[11px] text-faint transition-colors hover:text-ink"
-              >
-                <ShieldCheck className="size-3.5 text-brand" />
-                <span className="tabular">Round #{state.roundIndex}</span>
-                <span className="hidden font-mono sm:inline">{state.hash.slice(0, 12)}…</span>
-              </Link>
-            )}
-
-            <CrashHistory history={history} />
+<CrashHistory history={history} />
 
             <div className="h-[20rem] sm:h-[26rem]">
               <CrashStage
@@ -503,8 +491,10 @@ export function CrashGame(): ReactElement {
           */}
           <div className={cn(!showClassic && 'hidden')}>
             <CrashControls
+              roundId={state?.roundId ?? ''}
               phase={phase}
               mode={tab}
+              active={showClassic}
               multiplier={state?.multiplier ?? 1}
               hasBet={me !== null}
               myBet={myBet}

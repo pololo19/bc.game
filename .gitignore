@@ -10,3 +10,9 @@ prisma/dev.db-journal
 .DS_Store
 next-env.d.ts
 tsconfig.tsbuildinfo
+
+.next-dev
+
+.dev-server.lock
+
+.next-cache-backup/

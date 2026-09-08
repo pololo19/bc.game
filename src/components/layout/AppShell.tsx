@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from 'react'
 import { Sidebar } from './Sidebar'
+import { MobileNav } from './MobileNav'
 import { TopBar } from './TopBar'
 import { ChatPanel } from './ChatPanel'
 import { AuthModal } from '@/components/shared/AuthModal'
@@ -54,6 +55,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-dvh">
+      <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-brand focus:p-3 focus:text-black">Skip to content</a>
       <Sidebar
         open={menuOpen}
         onClose={() => setMenuOpen(false)}
@@ -67,11 +69,12 @@ export function AppShell({ children }: { children: ReactNode }) {
           onToggleChat={toggleChat}
           chatOpen={chatOpen}
         />
-        <main className="min-w-0 flex-1">{children}</main>
+        <main id="main-content" className="min-w-0 flex-1 pb-20 lg:pb-0">{children}</main>
       </div>
 
       <ChatPanel open={chatOpen} onClose={toggleChat} />
 
+      <MobileNav onMenu={() => setMenuOpen(true)} onChat={toggleChat} chatOpen={chatOpen} />
       <AuthModal />
       <Toaster />
     </div>

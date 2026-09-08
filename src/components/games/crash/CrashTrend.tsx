@@ -314,7 +314,7 @@ export function CrashTrend({ history, onClose }: { history: CrashRound[]; onClos
               const cell = cells.get(column + ',' + row)
               const label = cell ? 'Round #' + cell.round.roundIndex + ': ' + formatMultiplier(cell.round.crashPoint) + (', ' + TIER_LABEL[tierOf(cell.round.crashPoint)]) : undefined
               return <div key={index} style={{ gridColumn: column + 1, gridRow: row + 1 }} className="flex items-center justify-center rounded-[6px] bg-elevated/40" title={label}>
-                {cell && <span role="img" aria-label={label} className={cn('size-2.5 rounded-full', TIER_DOT[tierOf(cell.round.crashPoint)])} />}
+                {cell && <span role="img" aria-label={label} className={cn('size-2.5 rounded-full', cell.round.crashPoint >= TRENBALL_MOON_AT ? 'bg-[#ffe600]' : TIER_DOT[tierOf(cell.round.crashPoint)])} />}
               </div>
             })}
           </div>

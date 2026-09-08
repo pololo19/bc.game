@@ -132,6 +132,7 @@ export function CrashGame(): ReactElement {
    */
   const trenballQueue = useRef<TrenballBetRequest[]>([])
   const settledRound = useRef<string | null>(null)
+  const refreshedCashout = useRef<string | null>(null)
   const prevPhase = useRef<Phase | null>(null)
   const phaseRef = useRef<Phase>('betting')
 
@@ -181,6 +182,16 @@ export function CrashGame(): ReactElement {
       me ? { wager: me.wager, autoCashout: me.autoCashout, cashedOutAt: me.cashedOutAt } : null,
     [me],
   )
+
+  // A positive published payout confirms the wallet transaction has committed.
+  // cashedOutAt alone can arrive while the server is still settling the bet.
+  useEffect(() => {
+    if (!state?.roundId || !username || me?.cashedOutAt == null || !(Number(me.payout) > 0)) return
+    const key = username + ':' + state.roundId
+    if (refreshedCashout.current === key) return
+    refreshedCashout.current = key
+    void refresh()
+  }, [state?.roundId, username, me?.cashedOutAt, me?.payout, refresh])
 
   /* ---------------------------------------------------------------- money */
 

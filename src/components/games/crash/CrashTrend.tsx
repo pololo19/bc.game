@@ -312,9 +312,9 @@ export function CrashTrend({ history, onClose }: { history: CrashRound[]; onClos
             {Array.from({ length: columns * 6 }, (_, index) => {
               const column = Math.floor(index / 6), row = index % 6
               const cell = cells.get(column + ',' + row)
-              const label = cell ? 'Round #' + cell.round.roundIndex + ': ' + formatMultiplier(cell.round.crashPoint) + (cell.green ? ', 2.00x and above' : ', under 2.00x') : undefined
+              const label = cell ? 'Round #' + cell.round.roundIndex + ': ' + formatMultiplier(cell.round.crashPoint) + (', ' + TIER_LABEL[tierOf(cell.round.crashPoint)]) : undefined
               return <div key={index} style={{ gridColumn: column + 1, gridRow: row + 1 }} className="flex items-center justify-center rounded-[6px] bg-elevated/40" title={label}>
-                {cell && <span role="img" aria-label={label} className={cn('size-2.5 rounded-full', cell.green ? 'bg-brand' : 'bg-orange')} />}
+                {cell && <span role="img" aria-label={label} className={cn('size-2.5 rounded-full', TIER_DOT[tierOf(cell.round.crashPoint)])} />}
               </div>
             })}
           </div>
@@ -323,7 +323,7 @@ export function CrashTrend({ history, onClose }: { history: CrashRound[]; onClos
         <details className="mt-2">
           <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded px-0.5 py-1 text-sm font-semibold text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-brand"><HelpCircle className="size-[18px] shrink-0" aria-hidden />Understanding Trend Chart</summary>
           <div className="px-1 pb-1 pt-2 text-xs leading-relaxed text-muted">
-            <p>Each dot is a settled round: orange is under 2.00×; green is 2.00× or above, including 10× and higher. Read oldest to newest. Matching results stack downward. A color change starts a new column at the top. A streak continues right when it reaches the bottom or another dot.</p>
+            <p>Each dot is a settled round: orange is under 2.00×, green is 2.00× to under 10×, and yellow is 10× or higher. Read oldest to newest. Results on the same side of 2.00× stack downward; crossing that threshold starts a new column. Yellow dots remain part of the 2.00×-and-above streak. A streak continues right when it reaches the bottom or another dot.</p>
             <p className="mt-2">Scroll horizontally for earlier results. Past results do not predict the next round.</p>
           </div>
         </details>

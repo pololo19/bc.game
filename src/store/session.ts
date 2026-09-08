@@ -31,6 +31,8 @@ interface SessionState {
 }
 
 const CURRENCY_KEY = 'bc:currency'
+let refreshSequence = 0
+const balanceVersions: Record<string, number> = {}
 
 export const useSession = create<SessionState>((set, get) => ({
   user: null,
@@ -41,13 +43,23 @@ export const useSession = create<SessionState>((set, get) => ({
   authMode: 'login',
 
   refresh: async () => {
+    const sequence = ++refreshSequence
+    const versions = { ...balanceVersions }
     try {
       const res = await fetch('/api/auth/me', { cache: 'no-store' })
       if (!res.ok) throw new Error('Session service unavailable')
       const data = await res.json()
-      set({ user: data.user, balances: data.balances ?? {}, loading: false })
+      if (sequence !== refreshSequence) return
+      const balances: Record<string, string> = { ...(data.balances ?? {}) }
+      // Preserve transaction responses received after this refresh began.
+      if (data.user) {
+        for (const [code, amount] of Object.entries(get().balances)) {
+          if ((balanceVersions[code] ?? 0) !== (versions[code] ?? 0)) balances[code] = amount
+        }
+      }
+      set({ user: data.user, balances, loading: false })
     } catch {
-      set({ loading: false })
+      if (sequence === refreshSequence) set({ loading: false })
     }
   },
 
@@ -62,13 +74,17 @@ export const useSession = create<SessionState>((set, get) => ({
   },
 
   // Games call this after a bet so the header updates without a round-trip.
-  setBalance: (code, amount) => set({ balances: { ...get().balances, [code]: amount } }),
+  setBalance: (code, amount) => {
+    balanceVersions[code] = (balanceVersions[code] ?? 0) + 1
+    set({ balances: { ...get().balances, [code]: amount } })
+  },
 
   openAuth: (mode = 'login') => set({ authOpen: true, authMode: mode }),
   closeAuth: () => set({ authOpen: false }),
 
   logout: async () => {
     await fetch('/api/auth/logout', { method: 'POST' })
+    refreshSequence += 1
     set({ user: null, balances: {} })
   },
 }))

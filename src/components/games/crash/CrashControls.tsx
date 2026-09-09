@@ -61,6 +61,7 @@ interface Props {
    * (nothing is staked until the window opens); this panel only shows it and
    * offers the cancel.
    */
+  queuedStake?: string
   queued?: boolean
   onCancelQueue?: () => void
   onBet: (req: CrashBetRequest) => Promise<boolean>
@@ -263,6 +264,7 @@ export function CrashControls({
   busy,
   lastOutcome,
   queued = false,
+  queuedStake,
   onCancelQueue,
   onBet,
   onCashout,
@@ -338,7 +340,7 @@ export function CrashControls({
   const holding = hasBet && myBet !== null && myBet.cashedOutAt === null
   const canPlace = phase === 'betting' && !hasBet
   /** Mid-round, with no bet down: the stake can still be committed to the next one. */
-  const canQueue = phase !== 'betting' && !hasBet && !queued
+  const canQueue = phase !== 'betting' && !queued
   const canCashout = phase === 'running' && holding
 
   /*
@@ -604,11 +606,6 @@ export function CrashControls({
 
   /* ---------------------------------------------------------------- render */
 
-  const livePayout =
-    holding && myBet !== null
-      ? fromMinor(payoutOf(parseMinor(myBet.wager) ?? 0n, multiplier), config.code)
-      : null
-
   const profitOnWin =
     stakeMinor !== null && cashout !== null
       ? fromMinor(payoutOf(stakeMinor, cashout) - stakeMinor, config.code)
@@ -637,8 +634,9 @@ export function CrashControls({
   ) : mode === 'auto' ? (
     <Button size="xl" variant="gold" className="w-full" disabled>Cash Out</Button>
   ) : queued ? (
-    <Button size="xl" variant="secondary" className="w-full" onClick={() => onCancelQueue?.()}>
-      {manualLabel}
+    <Button size="xl" className="w-full flex-col gap-0 bg-[#a9f476] text-black hover:bg-[#b9fa91]" onClick={() => onCancelQueue?.()}>
+      <span className="tabular text-sm font-bold">{fromMinor(parseMinor(queuedStake ?? stakeText) ?? 0n, config.code)} {config.code} Bet Queued</span>
+      <span className="text-xs font-medium">Click to cancel</span>
     </Button>
   ) : (
     <Button
@@ -653,11 +651,11 @@ export function CrashControls({
   )
 
   const amountControls = (
-<fieldset disabled={auto.running || auto.pending} className="grid min-w-0 gap-x-6 gap-y-4 p-4 disabled:opacity-60 sm:grid-cols-2">
+<fieldset disabled={auto.running || auto.pending} className={cn('grid min-w-0 gap-3 p-4 disabled:opacity-60', 'sm:grid-cols-2')}>
         {/* Amount ---------------------------------------------------------- */}
         <div>
           <div className="mb-1.5 flex items-center justify-between text-xs font-medium text-muted">
-            <span>Amount</span>
+            <span>Bet Amount</span>
             <span className="tabular text-faint">
               {balances[currency] ?? '0'} {config.code}
             </span>
@@ -717,14 +715,7 @@ export function CrashControls({
               />
             ))}
           </div>
-          {mode === 'manual' && showProfit && profitOnWin !== null && (
-            <p className="mt-2 flex items-center justify-between text-xs">
-              <span className="text-muted">Profit on win</span>
-              <span className="tabular font-semibold text-brand">
-                {profitOnWin} {config.code}
-              </span>
-            </p>
-          )}
+
         </div>
 
         {/* Auto cash out --------------------------------------------------- */}
@@ -786,8 +777,8 @@ export function CrashControls({
         action, then amount and auto cash out side by side. Nothing a player
         needs mid-round is more than a glance from the curve.
       */}
-      <div className="flex flex-col items-center gap-2 px-4 pt-4">
-        <div className="w-full max-w-sm">{primary}</div>
+      <div className="flex flex-col items-center gap-2 px-4 pt-7 pb-2">
+        <div className="w-full max-w-[400px]">{primary}</div>
 
         {mode === 'auto' && canCashout && auto.running && (
           <Button
@@ -800,26 +791,7 @@ export function CrashControls({
           </Button>
         )}
 
-        {queued && (
-          <p className="text-xs text-muted">
-            Queued for the next round —{' '}
-            <span className="tabular text-ink">
-              {stakeText || '0'} {config.code}
-            </span>
-          </p>
-        )}
 
-        {holding && myBet !== null && (
-          <p className="text-xs text-muted">
-            Riding{' '}
-            <span className="tabular text-ink">
-              {myBet.wager} {config.code}
-            </span>
-            {livePayout && (
-              <span className="tabular ml-2 font-semibold text-brand">+{livePayout}</span>
-            )}
-          </p>
-        )}
       </div>
 
       {mode === 'manual' && amountControls}
@@ -937,7 +909,7 @@ export function CrashControls({
           type="button"
           aria-expanded={settingsOpen}
           onClick={() => setSettingsOpen((open) => !open)}
-          className="flex w-full items-center justify-center gap-2 text-xs font-medium text-muted transition-colors hover:text-ink"
+          className="ml-auto flex flex-1 items-center justify-center gap-2 rounded-lg border border-line bg-elevated px-3 py-3 text-xs font-medium text-muted transition-colors hover:text-ink"
         >
           <Settings2 className="size-3.5" />
           Settings
@@ -1009,7 +981,7 @@ function Chip({ label, onClick }: { label: string; onClick: () => void }): React
       type="button"
       onClick={onClick}
       className={cn(
-        'flex h-9 items-center justify-center rounded-lg bg-elevated text-xs font-bold text-ink',
+        'flex h-8 items-center justify-center rounded-lg bg-elevated text-xs font-bold text-ink',
         'transition-[filter] hover:brightness-110 active:brightness-95',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
       )}

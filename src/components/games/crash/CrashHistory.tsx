@@ -8,7 +8,6 @@ import {
   useState,
   type ReactElement,
 } from 'react'
-import Link from 'next/link'
 import { useDraggable } from './useDraggable'
 import { ChevronLeft, ChevronRight, Copy, Grip, GripHorizontal, History, X } from 'lucide-react'
 import { Tabs } from '@/components/ui/Tabs'
@@ -38,10 +37,10 @@ export type CrashHistoryEntry = CrashRound
  * the trend popover still read all of them — this caps the STRIP only, which is
  * a glance at the last few results, not the history surface.
  */
-const STRIP_ROUNDS = 9
+const STRIP_ROUNDS = 7
 
 /** Rounds per page in the Analysis chip board. */
-const CHIPS_PER_PAGE = 30
+const CHIPS_PER_PAGE = 12
 
 /** The split the Analysis tab opens on, and the fallback while the input is unparseable. */
 const DEFAULT_THRESHOLD = 2
@@ -139,7 +138,7 @@ export function CrashHistory({ history }: { history: CrashHistoryEntry[] }): Rea
          * which lets a long strip stretch the row and push the whole page into a
          * horizontal scroll. With it, overflow stays inside this container.
          */}
-        <div className="relative h-9 min-w-0 flex-1 overflow-hidden rounded-lg bg-elevated pr-10 sm:h-10">
+        <div className="relative h-9 min-w-0 flex-1 overflow-hidden rounded-lg bg-elevated/30 pr-10 sm:h-10">
           {isEmpty ? (
             <p className="flex h-full items-center px-3 text-xs text-faint">
               No rounds yet — the first result lands soon.
@@ -245,7 +244,7 @@ function RoundChip({ round }: { round: CrashHistoryEntry }): ReactElement {
   return (
     <div
       title={`Round #${round.roundIndex} crashed at ${formatMultiplier(round.crashPoint)} · ${TIER_LABEL[tier]}`}
-      className="flex h-full min-w-0 items-center justify-center gap-1 px-1.5"
+      className="flex h-full min-w-0 items-center justify-center gap-1.5 px-1.5"
     >
       <span className={cn('size-2.5 shrink-0 rounded-full', TIER_DOT[tier])} aria-hidden />
 
@@ -318,7 +317,7 @@ function HistoryPanel({
       role="dialog"
       aria-label="Round history"
       className={cn(
-        'panel fixed z-50 flex max-h-[75dvh] w-[min(92vw,24rem)] flex-col overflow-hidden bg-panel shadow-2xl',
+        'panel fixed z-50 flex max-h-[75dvh] w-[min(92vw,20rem)] flex-col overflow-hidden bg-panel shadow-2xl',
         // Only the OPENING position is CSS-centred — once `pos` exists (the
         // panel has been dragged at least once) it is pinned by inline
         // `left`/`top` instead, so the two must never both apply at once.
@@ -334,11 +333,11 @@ function HistoryPanel({
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerCancel}
-        className="flex touch-none select-none cursor-grab items-center justify-between gap-3 border-b border-line-soft px-3 py-2.5 active:cursor-grabbing"
+        className="flex touch-none select-none cursor-grab items-center justify-between gap-3 bg-elevated/40 px-3 py-3 active:cursor-grabbing"
       >
-        <span className="flex items-center gap-2">
-          <GripHorizontal className="size-4 shrink-0 text-faint" aria-hidden />
-          <span className="text-base font-semibold text-ink">Round history</span>
+        <span className="relative flex flex-1 items-center justify-center gap-2">
+          <GripHorizontal className="absolute left-0 size-3 shrink-0 text-faint" aria-hidden />
+          <span className="text-sm font-bold text-ink">History</span>
         </span>
         <button
           type="button"
@@ -355,7 +354,7 @@ function HistoryPanel({
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
-        <Tabs options={TAB_OPTIONS} value={tab} onChange={setTab} size="sm" label="Round history views" className="bg-transparent p-1" />
+        <Tabs options={TAB_OPTIONS} value={tab} onChange={setTab} size="sm" label="Round history views" className="bg-elevated/40 p-0.5" />
         <div role="tabpanel" aria-label={tab === 'history' ? 'History' : 'Analysis'} className="mt-3">
           {tab === 'history' ? <HistoryTable rounds={rounds} /> : <AnalysisPanel rounds={rounds} />}
         </div>
@@ -369,7 +368,7 @@ function HistoryPanel({
  * match, and the full value is one hover (or one copy) away.
  */
 function truncateHash(hash: string): string {
-  return hash.length <= 20 ? hash : `${hash.slice(0, 10)}…${hash.slice(-6)}`
+  return hash.length <= 9 ? hash : `${hash.slice(0, 9)}…`
 }
 
 /** Header sits on the modal's own ground so the rows scroll cleanly under it. */
@@ -382,23 +381,14 @@ const STICKY_HEAD = 'sticky top-0 z-10 bg-panel px-3 pb-1.5 font-medium'
  * lets a <tr> read as a separate bar at all.
  */
 function rowCell(zebra: boolean): string {
-  return cn('px-3 py-2', zebra ? 'bg-elevated/40' : 'bg-surface')
+  return cn('px-3 py-3', zebra ? 'bg-transparent' : 'bg-elevated/60')
 }
 
 /** Tab A — the provably-fair surface: what ran, what it paid, what it committed to. */
 function HistoryTable({ rounds }: { rounds: CrashRound[] }): ReactElement {
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-[11px] leading-relaxed text-muted">
-        Every round&rsquo;s hash is published before the round runs. Copy any hash below and check
-        it on the{' '}
-        <Link href="/fairness" className="font-medium text-brand hover:underline">
-          fairness page
-        </Link>{' '}
-        to prove that result was fixed before anyone bet on it.
-      </p>
-
-      <div className="max-h-[52vh] overflow-y-auto">
+      <div className="max-h-[60vh] overflow-y-auto">
         <table className="w-full border-separate border-spacing-y-1 text-left">
           <thead>
             {/* Sticky lives on the cells: `position: sticky` on a <tr> is not reliable. */}
@@ -552,10 +542,10 @@ function AnalysisPanel({ rounds }: { rounds: CrashRound[] }): ReactElement {
     <div className="flex flex-col gap-2.5">
       {/* THE CONTROL. The threshold is the only input on this tab, so it gets a
           card of its own, with presets for the splits people check most. */}
-      <div className="flex flex-col gap-2 rounded-card border border-line-soft bg-surface p-2.5">
+      <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <label className="flex items-center gap-2" htmlFor="crash-analysis-threshold">
-            <span className="text-xs font-medium text-muted">Split at</span>
+            <span className="text-xs font-medium text-muted">Payout below</span>
             <span className="flex items-center rounded-lg border border-line bg-panel pr-2.5 transition-colors focus-within:border-brand/60">
               <input
                 id="crash-analysis-threshold"
@@ -611,21 +601,12 @@ function AnalysisPanel({ rounds }: { rounds: CrashRound[] }): ReactElement {
 
       {/* The two sides of the split: the same four figures the old table carried,
           with the share promoted to a headline instead of a cell among equals. */}
-      <ul className="grid grid-cols-2 gap-2">
-        <BucketCard
-          label={`[1.00x, ${thresholdLabel})`}
-          caption="Below the split"
-          bucket={stats.below}
-          total={stats.total}
-        />
-        <BucketCard
-          label={`[${thresholdLabel}, ∞)`}
-          caption="At or above the split"
-          bucket={stats.atOrAbove}
-          total={stats.total}
-          accent
-        />
-      </ul>
+      <div className="overflow-hidden rounded-lg border border-line">
+        <table className="w-full text-center text-xs text-muted">
+          <thead className="bg-surface"><tr>{['Range', 'Chance', 'Count', 'Max Combo'].map(label => <th key={label} className="border-b border-line px-1 py-1.5 font-bold">{label}</th>)}</tr></thead>
+          <tbody>{[{ label: `[1, ${threshold})`, bucket: stats.below }, { label: `[${threshold}, ∞)`, bucket: stats.atOrAbove }].map(({label, bucket}) => <tr key={label} className="border-b border-line last:border-0"><td className="py-1.5">{label}</td><td>{stats.total ? (bucket.count / stats.total * 100).toFixed(2) : '0.00'}%</td><td>{bucket.count}</td><td>{bucket.maxCombo}</td></tr>)}</tbody>
+        </table>
+      </div>
 
       {stats.total > 0 && (
         <div className="overflow-hidden rounded-card border border-line-soft bg-surface">

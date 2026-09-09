@@ -1,0 +1,11 @@
+const fs=require('fs'),vm=require('vm'),ts=require('typescript'),assert=require('assert/strict');
+let state=[],cursor=0;const calls=[];const picks=['crash','red','green','moon'];const jsx=(type,props)=>({type,props});const exportsObject={};
+const react={useState:v=>{const i=cursor++;if(!(i in state))state[i]=v;return[state[i],v=>state[i]=v]},useRef:v=>{const i=cursor++;return state[i]??={current:v}},useMemo:fn=>fn()};
+const money={CURRENCIES:[{code:'USDT',symbol:'$',color:'green'}],toMinor:s=>BigInt(Math.round(Number(s)*100)),fromMinor:n=>String(Number(n)/100)};
+vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/components/games/crash/TrenballPanel.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText,{exports:exportsObject,require:id=>id==='react'?react:id==='react/jsx-runtime'?{jsx,jsxs:jsx}:id.includes('session')?{useSession:()=>({user:{},balances:{USDT:'100'},currency:'USDT'})}:id.includes('currencies')?money:id.includes('trenball')?{TRENBALL_PICKS:picks,TRENBALL_CRASH_UNDER:1.01,TRENBALL_GREEN_AT:2,TRENBALL_MOON_AT:10,trenballDisplayMultiplier:()=>2,trenballMultiplier:()=>2,trenballPayout:n=>n*2n}:id.includes('utils')?{cn:()=>''}:{Button:'Button'}});
+const props={phase:'betting',myPicks:[],queuedPicks:[],onCancelQueue:()=>{},busy:true,onBet:req=>{calls.push(req);return new Promise(()=>{})}};
+const render=()=>{cursor=0;return exportsObject.TrenballPanel(props)};
+const nodes=n=>!n||typeof n!=='object'?[]:Array.isArray(n)?n.flatMap(nodes):[n,...nodes(n.props?.children)];
+let tree=render();assert.ok(!nodes(tree).some(n=>n.props?.children==='Bet all available picks'));nodes(tree).filter(n=>n.props?.pick&&'loading'in n.props).forEach(n=>n.props.onClick());assert.equal(calls.length,4);tree=render();assert.ok(nodes(tree).filter(n=>n.props?.pick&&'loading'in n.props).every(n=>n.props.loading));
+state=[];calls.length=0;props.phase='running';props.myPicks=picks.map(pick=>({pick,wager:'1'}));tree=render();assert.ok(!nodes(tree).some(n=>n.props?.children==='Queue all available picks'));nodes(tree).filter(n=>n.props?.pick&&'loading'in n.props).forEach(n=>n.props.onClick());assert.equal(calls.length,4);
+console.log('Trenball checks passed: individual picks submit independently; bulk button absent; current holdings do not block next-round queues.');

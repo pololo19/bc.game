@@ -1,7 +1,7 @@
 'use client'
 
-import { useMemo, useState, type ReactElement } from 'react'
-import { Check, X } from 'lucide-react'
+import { useMemo, useRef, useState, type ReactElement } from 'react'
+import { Check } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import {
   TRENBALL_CRASH_UNDER,
@@ -139,7 +139,8 @@ export function TrenballPanel({
 }: Props): ReactElement {
   const { user, balances, currency, openAuth } = useSession()
   const [stake, setStake] = useState('1')
-  const [pending, setPending] = useState<TrenballPick | null>(null)
+  const [pending, setPending] = useState<Set<TrenballPick>>(new Set())
+  const inFlight = useRef(new Set<TrenballPick>())
 
   const config = CURRENCIES.find((c) => c.code === currency) ?? CURRENCIES[0]
   const balanceMinor = parseMinor(balances[currency] ?? '0') ?? 0n
@@ -190,17 +191,19 @@ export function TrenballPanel({
 
   async function place(pick: TrenballPick): Promise<void> {
     // A queued pick's button is its own cancel, so it never reaches here.
-    if (!stakeUsable || overBalance || backed.has(pick) || pending !== null) return
-    setPending(pick)
+    if (!stakeUsable || overBalance || (!forNext && backed.has(pick)) || inFlight.current.has(pick)) return
+    inFlight.current.add(pick)
+    setPending(new Set(inFlight.current))
     try {
       await onBet({ stake, pick })
     } finally {
-      setPending(null)
+      inFlight.current.delete(pick)
+      setPending(new Set(inFlight.current))
     }
   }
 
   return (
-    <section className="panel flex flex-col gap-4 p-4" aria-label="Trenball">
+    <section className="flex flex-col gap-3" aria-label="Trenball">
       {/* Stake — same control shape as shared/BetControls -------------------- */}
       <div>
         <div className="mb-1.5 flex items-center justify-between text-xs font-medium text-muted">
@@ -246,6 +249,10 @@ export function TrenballPanel({
         {overBalance && <p className="mt-1 text-xs text-danger">Not enough {currency}</p>}
       </div>
 
+
+      <div className="grid grid-cols-4 gap-2">
+        {['1', '10', '100', '1000'].map((value) => <button key={value} type="button" onClick={() => setStake(value)} className="h-8 rounded-lg bg-elevated/30 text-xs font-bold text-muted">{value === '1000' ? '1.0k' : value}</button>)}
+      </div>
       {/* Four picks --------------------------------------------------------- */}
       {user ? (
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -253,11 +260,11 @@ export function TrenballPanel({
             <div key={pick} className="flex flex-col gap-1">
               <PickButton
                 pick={pick}
-                backedWager={backed.get(pick) ?? null}
+                backedWager={forNext ? null : backed.get(pick) ?? null}
                 queuedStake={queued.get(pick) ?? null}
                 forNext={forNext}
-                disabled={busy || pending !== null || !stakeUsable || overBalance}
-                loading={pending === pick}
+                disabled={pending.has(pick) || !stakeUsable || overBalance}
+                loading={pending.has(pick)}
                 title={reasonFor(pick)}
                 onClick={() => {
                   // The queued pick's button IS its cancel — same flip the
@@ -365,22 +372,15 @@ function PickButton({
       aria-label={
         waiting ? `Cancel the queued ${PICK_LABEL[pick]} bet` : `Bet ${PICK_LABEL[pick]} — ${title}`
       }
-      /*
-        BC.Game's shape: a neutral tile with the pick's colour carried by a
-        dot and a thick underline, not by a wash over the whole button. It
-        keeps four buttons side by side from reading as four warning banners,
-        and it leaves the tint free to mean something — a pick you already
-        hold fills in.
-      */
       className={cn(
         'flex h-12 flex-col items-center justify-center gap-0.5 rounded-lg border-b-[3px] text-sm font-bold transition-colors',
-        'bg-elevated text-ink',
+        waiting ? 'text-black' : 'bg-elevated text-ink',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
         dead ? 'cursor-not-allowed opacity-60' : 'hover:bg-line',
       )}
       style={{
         borderBottomColor: tone,
-        backgroundColor: held || waiting ? tint(tone, 18) : undefined,
+        backgroundColor: waiting ? tone : held ? tint(tone, 18) : undefined,
       }}
     >
       <span className="flex items-center gap-1.5 leading-none">
@@ -391,19 +391,15 @@ function PickButton({
             style={{ borderColor: tone, borderTopColor: 'transparent' }}
           />
         ) : waiting ? (
-          <X className="size-3.5" style={{ color: tone }} aria-hidden />
+          <span className="size-3.5 animate-spin rounded-full border-2 border-black/25 border-t-black" aria-hidden />
         ) : held ? (
           <Check className="size-3.5" style={{ color: tone }} aria-hidden />
         ) : (
           <Dot tone={tone} />
         )}
-        {waiting ? 'Cancel' : 'Bet'} {PICK_LABEL[pick]}
+        {waiting ? 'Click to cancel' : `Bet ${PICK_LABEL[pick]}`}
       </span>
-      {waiting ? (
-        <span className="tabular text-[10px] leading-none font-semibold text-muted">
-          Queued {queuedStake}
-        </span>
-      ) : held ? (
+      {!waiting && (held ? (
         <span className="tabular text-[10px] leading-none font-semibold text-muted">
           Backed {backedWager}
         </span>
@@ -411,7 +407,7 @@ function PickButton({
         forNext && (
           <span className="text-[10px] leading-none font-semibold text-faint">Next round</span>
         )
-      )}
+      ))}
     </button>
   )
 }

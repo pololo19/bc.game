@@ -19,6 +19,8 @@ let nextId = 1
 export const useToasts = create<ToastState>((set, get) => ({
   toasts: [],
   push: (message, tone = 'info') => {
+    // Only failures interrupt the player; routine updates stay in the interface.
+    if (tone !== 'error') return
     const id = nextId++
     set({ toasts: [...get().toasts, { id, message, tone }] })
     setTimeout(() => get().dismiss(id), 4000)

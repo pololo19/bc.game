@@ -12,7 +12,7 @@
   --color-muted: #b3bec1;
   --color-faint: #829094;
 
-  --color-brand: #16df79;
+  --color-brand: #20df83;
   --color-brand-dim: #16a75a;
   --color-gold: #f6c945;
   /* The one hue the palette was missing: the crash history strip needs THREE
@@ -54,7 +54,7 @@
  * the default when no attribute is present (SSR, no JS, storage blocked);
  * `html[data-theme='dark']` restates it so the toggle works in both directions.
  *
- * Light-mode accents are NOT the dark ones: #16df79 on white is ~1.7:1. Each
+ * Light-mode accents are NOT the dark ones: #20df83 on white is ~1.7:1. Each
  * accent has a darkened twin chosen to clear 4.5:1 against #ffffff, so a
  * `text-brand` amount or a `text-danger` warning stays readable on a light card.
  */
@@ -78,7 +78,7 @@ html[data-theme='dark'] {
   --color-muted: #b3bec1;
   --color-faint: #829094;
 
-  --color-brand: #16df79;
+  --color-brand: #20df83;
   --color-brand-dim: #16a75a;
   --color-gold: #f6c945;
   --color-orange: #ff9a3d;
@@ -147,7 +147,7 @@ html[data-theme='light'] {
   --color-muted: #b3bec1;
   --color-faint: #829094;
 
-  --color-brand: #16df79;
+  --color-brand: #20df83;
   --color-brand-dim: #16a75a;
   --color-gold: #f6c945;
   --color-orange: #ff9a3d;
@@ -326,3 +326,12 @@ button:not(:disabled), summary { cursor: pointer; }
 /* Keep form controls on the same type scale as the game panels. */
 body { font-size: 14px; line-height: 1.5; }
 button, input, select, textarea { font-family: var(--font-sans); }
+
+
+.crash-market-tabs [aria-selected="true"] { background: var(--color-elevated); box-shadow: none; }
+
+/* Brighter navigation labels on the dark sidebar in both themes. */
+.dark-rail.sidebar-bright-text {
+  --color-muted: #e0e7e9;
+  --color-faint: #aab8bd;
+}

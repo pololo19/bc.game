@@ -490,7 +490,7 @@ export function Sidebar({ open, onClose, collapsed, onToggleCollapse }: Props) {
           // reads to its dark values, so the rail stays this shade under the
           // light theme too — see the comment on that rule for why a class
           // does the job here instead of a repainted `bg-canvas`.
-          'dark-rail fixed inset-y-0 left-0 z-40 flex w-56 shrink-0 flex-col border-r border-line-soft bg-canvas shadow-2xl transition-[width,transform] duration-200',
+          'dark-rail sidebar-bright-text fixed inset-y-0 left-0 z-40 flex w-56 shrink-0 flex-col border-r border-line-soft bg-canvas shadow-2xl transition-[width,transform] duration-200',
           'lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0 lg:shadow-none',
           open ? 'translate-x-0' : 'invisible -translate-x-full lg:visible',
           collapsed && 'lg:w-16',
@@ -589,7 +589,7 @@ export function Sidebar({ open, onClose, collapsed, onToggleCollapse }: Props) {
           The brand row deliberately stays OUT of this: it is the sidebar's half
           of the header band, and it has to hold that line as the list moves.
         */}
-        <div className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto">
+        <div className="no-scrollbar flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto">
           {/* ---------------------------------------------------------------- */}
           {/*  Grouped nav cards                                               */}
           {/* ---------------------------------------------------------------- */}

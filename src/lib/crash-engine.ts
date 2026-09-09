@@ -115,6 +115,7 @@ interface TrenballEntry extends CrashTrenballBet {
 }
 
 class CrashEngine {
+  private pendingPlacements = 0
   private state: CrashState | null = null
   private timer: ReturnType<typeof setInterval> | null = null
   private starting: Promise<void> | null = null
@@ -306,6 +307,8 @@ class CrashEngine {
     const now = Date.now()
 
     if (state.phase === 'betting') {
+      this.broadcast()
+      if (this.pendingPlacements > 0) return
       if (now >= state.phaseEndsAt) {
         const round = await prisma.crashRound.update({
           where: { id: state.roundId },
@@ -514,7 +517,7 @@ class CrashEngine {
     await this.ensureRunning()
     const state = this.state
     if (!state) throw new CrashError('Round not ready')
-    if (state.phase !== 'betting') throw new CrashError('Betting is closed for this round')
+    if (state.phase !== 'betting' || Date.now() >= state.phaseEndsAt) throw new CrashError('Betting is closed for this round')
     if (!isTrenballPick(params.pick)) throw new CrashError(`Pick must be one of ${TRENBALL_PICKS.join(', ')}`)
     if (!isCurrency(params.currency)) throw new CrashError(`Unsupported currency: ${params.currency}`)
     if (params.wager <= 0n) throw new CrashError('Wager must be positive')
@@ -522,6 +525,8 @@ class CrashEngine {
     const key = trenballKey(params.userId, params.pick)
     if (this.trenballBets.has(key)) throw new CrashError(`You already backed ${params.pick} this round`)
 
+    this.pendingPlacements += 1
+    try {
     let bet
     try {
       bet = await prisma.$transaction(async (tx) => {
@@ -564,6 +569,7 @@ class CrashEngine {
       multiplier: trenballMultiplier(params.pick),
       potentialPayout: fromMinor(trenballPayout(params.wager, params.pick), params.currency),
     }
+    } finally { this.pendingPlacements -= 1 }
   }
 
   /** Place a bet during the betting phase. */
@@ -577,13 +583,15 @@ class CrashEngine {
     await this.ensureRunning()
     const state = this.state
     if (!state) throw new CrashError('Round not ready')
-    if (state.phase !== 'betting') throw new CrashError('Betting is closed for this round')
+    if (state.phase !== 'betting' || Date.now() >= state.phaseEndsAt) throw new CrashError('Betting is closed for this round')
     if (this.players.has(params.userId)) throw new CrashError('You already have a bet this round')
     if (params.wager <= 0n) throw new CrashError('Wager must be positive')
     if (params.autoCashout !== null && params.autoCashout < 1.01) {
       throw new CrashError('Auto cashout must be at least 1.01x')
     }
 
+    this.pendingPlacements += 1
+    try {
     const bet = await prisma.$transaction(async (tx) => {
       await debit(tx, params.userId, params.currency, params.wager, 'wager')
       await trackWager(tx, params.userId, params.currency, params.wager)
@@ -610,6 +618,7 @@ class CrashEngine {
     })
     this.broadcast()
     return bet.id
+    } finally { this.pendingPlacements -= 1 }
   }
 
   async cashout(userId: string) {

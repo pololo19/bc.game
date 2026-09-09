@@ -398,7 +398,7 @@ export function CrashChart({
         aria-hidden="true"
         className={cn(
           'absolute inset-0 h-full w-full',
-          crashed ? 'text-danger' : 'text-brand',
+          crashed ? 'text-[#ec3971]' : 'text-brand',
           betting && 'text-faint',
         )}
       >
@@ -406,8 +406,13 @@ export function CrashChart({
           {/* currentColor resolves against the <svg>, so one gradient serves
               both the running (brand) and crashed (danger) palettes. */}
           <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="currentColor" stopOpacity={0.28} />
+            <stop offset="0%" stopColor="currentColor" stopOpacity={0.20} />
             <stop offset="100%" stopColor="currentColor" stopOpacity={0.01} />
+          </linearGradient>
+          <linearGradient id={`${gradientId}-line`} x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor="var(--color-ink)" />
+            <stop offset="55%" stopColor="currentColor" />
+            <stop offset="100%" stopColor="currentColor" />
           </linearGradient>
         </defs>
 
@@ -424,7 +429,7 @@ export function CrashChart({
                 stroke="var(--color-line)"
                 strokeWidth={1}
                 strokeDasharray="3 5"
-                opacity={0.75}
+                opacity={0.12}
               />
               <text
                 x={x0 - 10}
@@ -462,12 +467,13 @@ export function CrashChart({
 
         {!betting && (
           <g>
+            
             <path d={plot.area} fill={`url(#${gradientId})`} />
             <path
               d={plot.line}
               fill="none"
-              stroke="currentColor"
-              strokeWidth={2.5}
+              stroke={`url(#${gradientId}-line)`}
+              strokeWidth={4}
               strokeLinecap="round"
               strokeLinejoin="round"
               vectorEffect="non-scaling-stroke"
@@ -493,14 +499,10 @@ export function CrashChart({
               </g>
             )}
 
-            {/* Glowing leading edge — stacked discs rather than an SVG filter,
-                so it stays cheap at the stream's tick rate. */}
-            <circle cx={plot.headX} cy={plot.headY} r={16} fill="currentColor" opacity={0.12} />
-            <circle cx={plot.headX} cy={plot.headY} r={8} fill="currentColor" opacity={0.26} />
             <circle
               cx={plot.headX}
               cy={plot.headY}
-              r={4.5}
+              r={6}
               fill="currentColor"
               stroke="var(--color-panel)"
               strokeWidth={1.5}
@@ -547,32 +549,24 @@ export function CrashChart({
       )}
 
       {/* Centre readout */}
-      <div className="pointer-events-none absolute inset-0 grid place-items-center px-4">
+      <div className={cn("pointer-events-none absolute inset-x-0 grid place-items-center px-4", betting ? "inset-y-0" : "top-[22%]")}>
         {betting ? (
-          <div className="w-full max-w-xs text-center">
-            <p className="text-[11px] tracking-[0.2em] text-faint uppercase">Next round in</p>
-            <p className="tabular mt-1 text-4xl font-black text-ink sm:text-5xl">
-              {countdownSeconds.toFixed(1)}s
-            </p>
-            <div className="mt-4 h-1 w-full overflow-hidden rounded-full bg-line">
-              <div
-                className="h-full rounded-full bg-brand"
-                style={{ width: `${drained * 100}%` }}
-              />
-            </div>
+          <div className="relative w-full max-w-[240px] overflow-hidden rounded-md bg-elevated text-center">
+            <div className="absolute inset-y-0 left-0 bg-gradient-to-r from-brand to-brand/10" style={{ width: `${drained * 100}%` }} />
+            <p className="tabular relative py-1 text-sm text-ink">Starts in <strong>{countdownSeconds.toFixed(1)}s</strong></p>
           </div>
         ) : (
           <div className="text-center">
             <p
               className={cn(
-                'tabular text-6xl leading-none font-black sm:text-7xl',
-                crashed ? 'text-danger' : 'text-brand',
+                'tabular text-5xl leading-none font-extrabold sm:text-6xl',
+                crashed ? 'text-danger' : 'text-ink',
               )}
             >
-              {displayValue.toFixed(2)}x
+              {displayValue.toFixed(2)}×
             </p>
             {crashed && (
-              <p className="animate-rise mt-3 text-sm font-semibold tracking-[0.25em] text-danger uppercase">
+              <p className="animate-rise mx-auto mt-3 w-fit rounded-lg bg-elevated/40 px-2 py-1 text-xs font-bold text-ink">
                 Crashed
               </p>
             )}

@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState, type ReactElement } from 'react'
-import { Users } from 'lucide-react'
+import { Users, Dice5 } from 'lucide-react'
 import { CoinIcon } from '@/components/art/Icons'
 import type { CrashMode } from './mode'
 import { CURRENCIES, formatUsd, fromMinor, isCurrency, toMinor, toUsdMinor } from '@/lib/currencies'
@@ -354,8 +354,10 @@ export function CrashPlayers({
               <tbody>
                 {visiblePlayers.length === 0 && (
                   <tr>
-                    <td colSpan={3} className="px-4 py-10 text-center text-xs text-faint">
-                      No bets in this round yet.
+                    <td colSpan={3} className="px-4 py-16 text-center text-sm text-faint">
+                      <Dice5 className="mx-auto mb-5 size-12 text-muted/25" strokeWidth={1.25} aria-hidden />
+                      <p>No bets in this round yet.</p>
+                      <p className="mt-2 text-xs">Be the first to place a bet!</p>
                     </td>
                   </tr>
                 )}

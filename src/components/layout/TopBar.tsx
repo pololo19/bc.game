@@ -1,11 +1,11 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import Link from 'next/link'
 import { ChevronDown, Gift, LogOut, MessageSquare, Menu, User } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { CoinIcon } from '@/components/art/Icons'
-import { CURRENCIES } from '@/lib/currencies'
+import { CURRENCIES, fromMinor, toMinor } from '@/lib/currencies'
 import { useSession } from '@/store/session'
 import { cn } from '@/lib/utils'
 
@@ -43,6 +43,8 @@ function ChatTile({ open, onToggle }: { open: boolean; onToggle: () => void }) {
 export function TopBar({ onMenu, onToggleChat, chatOpen }: Props) {
   const { user, balances, currency, setCurrency, openAuth, logout, loading } = useSession()
   const [pickerOpen, setPickerOpen] = useState(false)
+  const balanceButton = useRef<HTMLButtonElement>(null)
+  const displayBalance = (code: string) => fromMinor(toMinor(balances[code] ?? '0'), code)
   const [menuOpen, setMenuOpen] = useState(false)
 
   return (
@@ -69,16 +71,24 @@ export function TopBar({ onMenu, onToggleChat, chatOpen }: Props) {
               bright half, and the `p-1` inset is what makes the green read as a
               button sitting inside the pill rather than welded to its edge.
             */}
-            <div className="relative">
+            <div className="relative w-56 max-w-[calc(100vw-7rem)] shrink-0" onKeyDown={(event) => {
+              if (event.key === 'Escape' && pickerOpen) {
+                setPickerOpen(false)
+                balanceButton.current?.focus()
+              }
+            }}>
               <div className="flex h-9 items-center gap-1 rounded-lg bg-elevated p-1 sm:h-10">
                 <button
-                  onClick={() => setPickerOpen((v) => !v)}
+                  ref={balanceButton}
+                  type="button"
+                  aria-controls="header-currency-picker"
+                  onClick={() => { setPickerOpen((v) => !v); setMenuOpen(false) }}
                   aria-expanded={pickerOpen}
                   aria-label={`Balance ${balances[currency] ?? '0'} ${currency}. Change currency`}
-                  className="flex h-full items-center gap-1.5 rounded-md px-2 text-sm transition-colors hover:brightness-110 focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-brand"
+                  className="flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-md px-2 text-sm transition-colors hover:brightness-110 focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-brand"
                 >
                   <CoinIcon code={currency} className="size-4" />
-                  <span className="tabular font-semibold text-ink">{balances[currency] ?? '0'}</span>
+                  <span className="tabular min-w-0 flex-1 truncate text-left font-semibold text-ink">{displayBalance(currency)}</span>
                   <ChevronDown
                     className={cn(
                       'size-3.5 text-faint transition-transform',
@@ -102,16 +112,19 @@ export function TopBar({ onMenu, onToggleChat, chatOpen }: Props) {
                     onClick={() => setPickerOpen(false)}
                     aria-hidden
                   />
-                  <ul className="panel animate-rise absolute right-0 z-20 mt-2 w-56 overflow-hidden p-1">
+                  <ul id="header-currency-picker" aria-label="Select balance currency" className="panel animate-rise absolute inset-x-0 z-20 mt-2 w-full overflow-hidden p-1 shadow-xl">
                     {CURRENCIES.map((c) => (
                       <li key={c.code}>
                         <button
+                          type="button"
+                          aria-pressed={c.code === currency}
                           onClick={() => {
                             setCurrency(c.code)
                             setPickerOpen(false)
+                            balanceButton.current?.focus()
                           }}
                           className={cn(
-                            'flex w-full items-center justify-between rounded-md px-3 py-2 text-sm transition-colors hover:bg-elevated',
+                            'flex h-9 w-full items-center justify-between gap-3 rounded-md px-3 text-sm transition-colors hover:bg-elevated focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand',
                             c.code === currency && 'bg-elevated',
                           )}
                         >
@@ -119,7 +132,7 @@ export function TopBar({ onMenu, onToggleChat, chatOpen }: Props) {
                             <CoinIcon code={c.code} className="size-4" />
                             <span className="text-muted">{c.code}</span>
                           </span>
-                          <span className="tabular text-xs">{balances[c.code] ?? '0'}</span>
+                          <span className="tabular text-xs font-semibold text-ink">{displayBalance(c.code)}</span>
                         </button>
                       </li>
                     ))}

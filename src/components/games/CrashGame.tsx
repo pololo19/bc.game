@@ -133,7 +133,7 @@ export function CrashGame(): ReactElement {
   const trenballQueue = useRef<TrenballBetRequest[]>([])
   const settledRound = useRef<string | null>(null)
   const refreshedCashout = useRef<string | null>(null)
-  const prevPhase = useRef<Phase | null>(null)
+  const queuedRound = useRef<string | null>(null)
   const phaseRef = useRef<Phase>('betting')
 
   useEffect(() => {
@@ -275,7 +275,7 @@ export function CrashGame(): ReactElement {
         })
         const data = await res.json()
         if (!res.ok) throw new Error(data.error ?? 'The bet was rejected')
-        setBalance(currency, data.balance)
+        await refresh()
         toast.success(`Backed ${req.pick} at ${data.display}x`)
         return true
       } catch (error) {
@@ -283,7 +283,7 @@ export function CrashGame(): ReactElement {
         return false
       }
     },
-    [currency, setBalance],
+    [currency, refresh],
   )
 
   /**
@@ -323,15 +323,21 @@ export function CrashGame(): ReactElement {
     setTrenballQueued(trenballQueue.current)
   }, [])
 
+  useEffect(() => {
+    queuedBet.current = null
+    trenballQueue.current = []
+    setQueued(false)
+    setTrenballQueued([])
+  }, [currency, username])
+
   /* ------------------------------------------------------ round transitions */
 
   // The queue fires on the TRANSITION into a betting window — this component
   // re-renders on every stream tick, so anything keyed off `phase === 'betting'`
   // alone would re-send on every frame.
   useEffect(() => {
-    const previous = prevPhase.current
-    prevPhase.current = phase
-    if (previous === phase || phase !== 'betting') return
+    if (phase !== 'betting' || !state?.roundId || queuedRound.current === state.roundId) return
+    queuedRound.current = state.roundId
 
     const pending = queuedBet.current
     const picks = trenballQueue.current
@@ -353,9 +359,9 @@ export function CrashGame(): ReactElement {
       setBusy(true)
       // Sent together: the four picks are independent bets, and one that the
       // engine rejects must not hold up the rest. Each reports its own failure.
-      void Promise.all(picks.map((pick) => submitTrenballBet(pick))).finally(() => setBusy(false))
+      void Promise.all(picks.map((pick) => submitTrenballBet(pick))).finally(() => { setBusy(false); void refresh() })
     }
-  }, [phase, submitBet, submitTrenballBet])
+  }, [phase, state?.roundId, submitBet, submitTrenballBet])
 
   /**
    * One settled outcome per round, handed to the autobet machine. Identity is
@@ -422,12 +428,8 @@ export function CrashGame(): ReactElement {
 
   const trenball = mode === 'trenball'
 
-  /**
-   * The classic panel survives a switch to Trenball while a classic bet is
-   * riding: hiding it would take the cash out button with it and strand the
-   * stake. Everything below keys off this rather than off `trenball` alone.
-   */
-  const showClassic = !trenball || me !== null
+  // Keep Classic controls mounted, but only show them in the Classic market.
+  const showClassic = !trenball
 
   const myPicks = useMemo(
     () =>
@@ -448,7 +450,7 @@ export function CrashGame(): ReactElement {
           <div className="flex flex-col gap-2 p-3">
 <CrashHistory history={history} />
 
-            <div className="h-[20rem] sm:h-[26rem]">
+            <div className="h-[18rem] sm:h-[20.5rem]">
               <CrashStage
                 phase={phase}
                 multiplier={state?.multiplier ?? 1}
@@ -468,7 +470,7 @@ export function CrashGame(): ReactElement {
             role="tablist"
             aria-label="Bet mode"
             className={cn(
-              'flex border-t border-line-soft bg-surface/50',
+              'flex border-t border-line-soft bg-elevated/25',
               !showClassic && 'hidden',
             )}
           >
@@ -482,13 +484,13 @@ export function CrashGame(): ReactElement {
                   aria-selected={active}
                   onClick={() => setTab(option.value)}
                   className={cn(
-                    'relative flex-1 py-3 text-sm transition-colors',
+                    'relative flex-1 py-4 text-sm transition-colors',
                     active ? 'font-semibold text-ink' : 'font-medium text-muted hover:text-ink',
                   )}
                 >
                   {option.label}
                   {active && (
-                    <span aria-hidden className="absolute inset-x-0 bottom-0 h-0.5 bg-brand" />
+                    <span aria-hidden className="absolute inset-x-0 bottom-0 h-px bg-brand" />
                   )}
                 </button>
               )
@@ -512,6 +514,7 @@ export function CrashGame(): ReactElement {
               busy={busy}
               lastOutcome={outcome}
               queued={queued}
+              queuedStake={queuedBet.current?.stake}
               onCancelQueue={cancelQueue}
               onBet={handleBet}
               onCashout={handleCashout}
@@ -543,7 +546,7 @@ export function CrashGame(): ReactElement {
           two columns of name + stake do not fit 20rem. It stays at 20rem on a
           small laptop, where taking another 5rem would crush the chart instead.
         */}
-        <div className="flex flex-col gap-2 lg:w-80 lg:shrink-0 xl:w-[25rem]">
+        <div className="crash-market-tabs flex flex-col gap-2 lg:w-80 lg:shrink-0 xl:w-[24.5rem]">
           {/*
             The switch sits here, over the list, because that is where BC.Game
             puts it — but it drives both halves of the board: pick Trenball and

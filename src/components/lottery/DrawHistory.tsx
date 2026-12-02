@@ -44,7 +44,7 @@ export function NumberChip({
     <span
       className={cn(
         'tabular inline-flex size-8 shrink-0 items-center justify-center rounded-full border text-xs font-bold',
-        tone === 'brand' ? 'border-brand bg-brand text-black' : 'border-line bg-surface text-muted',
+        tone === 'brand' ? 'border-brand bg-brand text-white' : 'border-line bg-surface text-muted',
         className,
       )}
     >

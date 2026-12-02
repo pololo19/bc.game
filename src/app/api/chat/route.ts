@@ -3,6 +3,7 @@ import { requireUser } from '@/lib/auth'
 import { prisma } from '@/lib/db'
 import { publish, subscribe, sseFrame } from '@/lib/events'
 import { json, fail } from '@/lib/api'
+import { tierFor } from '@/lib/vip'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -14,7 +15,7 @@ export async function GET(req: Request) {
     where: { room },
     orderBy: { createdAt: 'desc' },
     take: 40,
-    include: { user: { select: { username: true, avatar: true } } },
+    include: { user: { select: { id: true, username: true, avatar: true, wagered: true } } },
   })
 
   const encoder = new TextEncoder()
@@ -35,8 +36,10 @@ export async function GET(req: Request) {
         'init',
         history.reverse().map((m) => ({
           id: m.id,
+          userId: m.user.id,
           username: m.user.username,
           avatar: m.user.avatar,
+          level: tierFor(m.user.wagered).level,
           body: m.body,
           at: m.createdAt.getTime(),
         })),
@@ -105,8 +108,10 @@ export async function POST(req: Request) {
     publish('chat', {
       id: message.id,
       room,
+      userId: user.id,
       username: user.username,
       avatar: user.avatar,
+      level: tierFor(user.wagered).level,
       body: message.body,
       at: message.createdAt.getTime(),
     })

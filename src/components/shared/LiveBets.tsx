@@ -26,7 +26,14 @@ const GAME_LABEL: Record<string, string> = {
   crash: 'Crash',
 }
 
-export function LiveBets({ limit = 12 }: { limit?: number }) {
+export function LiveBets({
+  limit = 12,
+  appearance = 'panel',
+}: {
+  limit?: number
+  /** `race` is the Bonanza lobby table. `panel` is the table on a game page. */
+  appearance?: 'panel' | 'race'
+}) {
   const [bets, setBets] = useState<FeedBet[]>([])
 
   useEffect(() => {
@@ -42,17 +49,21 @@ export function LiveBets({ limit = 12 }: { limit?: number }) {
     return () => source.close()
   }, [limit])
 
+  const race = appearance === 'race'
+
   return (
-    <section className="panel overflow-hidden">
-      <header className="flex items-center gap-2 border-b border-line-soft px-4 py-3">
-        <span className="size-2 animate-pulse rounded-full bg-brand" aria-hidden />
-        <h2 className="text-sm font-semibold">Live Bets</h2>
+    <section className={race ? 'w-full' : 'panel overflow-hidden'}>
+      <header className={race ? 'mb-4 flex items-center gap-2' : 'flex items-center gap-2 border-b border-line-soft px-4 py-3'}>
+        {!race && <span className="size-2 animate-pulse rounded-full bg-brand" aria-hidden />}
+        <h2 className={race ? 'text-base font-semibold text-white sm:text-xl' : 'text-sm font-semibold'}>
+          {race ? 'Latest bet & Race' : 'Live Bets'}
+        </h2>
       </header>
 
-      <div className="overflow-x-auto">
+      <div className={race ? 'overflow-x-auto rounded-xl bg-[#0C2442]' : 'overflow-x-auto'}>
         <table className="w-full text-sm">
           <thead>
-            <tr className="text-left text-xs text-faint">
+            <tr className={race ? 'text-left text-xs font-semibold text-[#0DFDE4]' : 'text-left text-xs text-faint'}>
               <th className="px-4 py-2 font-medium">Game</th>
               <th className="px-4 py-2 font-medium">Player</th>
               <th className="px-4 py-2 text-right font-medium">Wager</th>
@@ -71,10 +82,10 @@ export function LiveBets({ limit = 12 }: { limit?: number }) {
             {bets.map((bet) => (
               <tr
                 key={bet.id}
-                className="animate-rise border-t border-line-soft/60 hover:bg-elevated/40"
+                className={race ? 'border-t border-[#1C3452] hover:bg-[#1C3452]/60' : 'animate-rise border-t border-line-soft/60 hover:bg-elevated/40'}
               >
                 <td className="px-4 py-2.5 text-muted">{GAME_LABEL[bet.game] ?? bet.game}</td>
-                <td className="max-w-32 truncate px-4 py-2.5">{bet.username}</td>
+                <td className={race ? 'max-w-32 truncate px-4 py-2.5 text-white' : 'max-w-32 truncate px-4 py-2.5'}>{bet.username}</td>
                 <td className="tabular px-4 py-2.5 text-right text-muted">
                   {/* The coin mark replaces the text symbol; the row height is unchanged. */}
                   <span className="inline-flex items-center justify-end gap-1.5">

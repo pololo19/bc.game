@@ -105,75 +105,78 @@ export async function placeBet(params: {
   const invalid = validate(spec)
   if (invalid) throw new BetError(invalid)
 
-  const result = await prisma.$transaction(async (tx) => {
-    // Atomically claim the next nonce for this seed pair.
-    const seed = await tx.seed.findFirst({ where: { userId, active: true } })
-    if (!seed) throw new BetError('No active seed pair — rotate your seeds and try again')
+  const result = await prisma.$transaction(
+    async (tx) => {
+      // Atomically claim the next nonce for this seed pair.
+      const seed = await tx.seed.findFirst({ where: { userId, active: true } })
+      if (!seed) throw new BetError('No active seed pair — rotate your seeds and try again')
 
-    const claimed = await tx.seed.update({
-      where: { id: seed.id },
-      data: { nonce: { increment: 1 } },
-      select: { nonce: true, serverSeed: true, serverSeedHash: true, clientSeed: true },
-    })
-    const nonce = claimed.nonce
+      const claimed = await tx.seed.update({
+        where: { id: seed.id },
+        data: { nonce: { increment: 1 } },
+        select: { nonce: true, serverSeed: true, serverSeedHash: true, clientSeed: true },
+      })
+      const nonce = claimed.nonce
 
-    const { won, multiplier, outcome } = resolve(spec, claimed.serverSeed, claimed.clientSeed, nonce)
-    if (multiplier > MAX_PAYOUT_MULTIPLIER) throw new BetError('Payout exceeds table maximum')
+      const { won, multiplier, outcome } = resolve(spec, claimed.serverSeed, claimed.clientSeed, nonce)
+      if (multiplier > MAX_PAYOUT_MULTIPLIER) throw new BetError('Payout exceeds table maximum')
 
-    await debit(tx, userId, currency, wager, 'wager')
+      await debit(tx, userId, currency, wager, 'wager')
 
-    // Multiplier is 2dp; scale through an integer to avoid float drift on payout.
-    const payout = (wager * BigInt(Math.round(multiplier * 100))) / 100n
-    if (payout > 0n) await credit(tx, userId, currency, payout, 'payout')
+      // Multiplier is 2dp; scale through an integer to avoid float drift on payout.
+      const payout = (wager * BigInt(Math.round(multiplier * 100))) / 100n
+      if (payout > 0n) await credit(tx, userId, currency, payout, 'payout')
 
-    const bet = await tx.bet.create({
-      data: {
-        userId,
-        game: spec.game,
-        currency,
-        wager,
-        payout,
-        multiplier,
-        profit: payout - wager,
-        won,
-        seedId: seed.id,
-        nonce,
-        state: JSON.stringify(outcome),
-      },
-    })
+      const bet = await tx.bet.create({
+        data: {
+          userId,
+          game: spec.game,
+          currency,
+          wager,
+          payout,
+          multiplier,
+          profit: payout - wager,
+          won,
+          seedId: seed.id,
+          nonce,
+          state: JSON.stringify(outcome),
+        },
+      })
 
-    await trackWager(tx, userId, currency, wager)
+      await trackWager(tx, userId, currency, wager)
 
-    // Rakeback: a share of the edge taken on this bet, credited immediately.
-    const user = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { wagered: true } })
-    const tier = tierFor(user.wagered)
-    let rakeback = 0n
-    if (tier.rakeback > 0) {
-      rakeback = (wager * BigInt(Math.round(HOUSE_EDGE * tier.rakeback * 1e6))) / 1_000_000n
-      if (rakeback > 0n) {
-        await credit(tx, userId, currency, rakeback, 'rakeback', bet.id)
-        await tx.user.update({ where: { id: userId }, data: { rakebackPaid: { increment: rakeback } } })
+      // Rakeback: a share of the edge taken on this bet, credited immediately.
+      const user = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { wagered: true } })
+      const tier = tierFor(user.wagered)
+      let rakeback = 0n
+      if (tier.rakeback > 0) {
+        rakeback = (wager * BigInt(Math.round(HOUSE_EDGE * tier.rakeback * 1e6))) / 1_000_000n
+        if (rakeback > 0n) {
+          await credit(tx, userId, currency, rakeback, 'rakeback', bet.id)
+          await tx.user.update({ where: { id: userId }, data: { rakebackPaid: { increment: rakeback } } })
+        }
       }
-    }
 
-    const balance = await tx.balance.findUniqueOrThrow({
-      where: { userId_currency: { userId, currency } },
-      select: { amount: true },
-    })
+      const balance = await tx.balance.findUniqueOrThrow({
+        where: { userId_currency: { userId, currency } },
+        select: { amount: true },
+      })
 
-    return {
-      betId: bet.id,
-      won,
-      multiplier,
-      payout,
-      profit: payout - wager,
-      nonce,
-      balance: balance.amount,
-      serverSeedHash: claimed.serverSeedHash,
-      clientSeed: claimed.clientSeed,
-      outcome,
-    }
-  })
+      return {
+        betId: bet.id,
+        won,
+        multiplier,
+        payout,
+        profit: payout - wager,
+        nonce,
+        balance: balance.amount,
+        serverSeedHash: claimed.serverSeedHash,
+        clientSeed: claimed.clientSeed,
+        outcome,
+      }
+    },
+    { timeout: 20_000, maxWait: 10_000 },
+  )
 
   publish('bets', {
     id: result.betId,

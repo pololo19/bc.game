@@ -10,28 +10,31 @@ import {
   PREDICTION_ASSETS,
   getPredictionAsset,
   isPredictionAsset,
-  pricePath,
   roundClientSeed,
   roundPrice,
   type PredictionAsset,
 } from './price-feed'
+import { ensureLivePricePoller, getCachedLivePrice } from './live-prices'
+import {
+  PREDICTION_DURATIONS,
+  isPredictionDuration,
+  roomKey,
+  stepsFor,
+  type PredictionDurationConfig,
+  type PredictionDurationSec,
+} from './prediction-durations'
 
 /**
- * Binary UP/DOWN price prediction on the simulated feed in `lib/price-feed.ts`.
+ * Binary UP/DOWN on live Binance spot prints (BTC/ETH/SOL USDT).
  *
- * Structurally this is the crash engine with three concurrent tables instead of
- * one: a singleton pinned to globalThis, a single interval driving every round,
- * phases advanced off wall-clock deadlines, and orphaned bets refunded on boot.
+ * Each (asset × duration) is its own table — 5s / 10s / 40s rooms run in
+ * parallel, same pattern as BC.Game expiry chips.
  *
- * Fairness, in order:
- *   1. Round opens. serverSeed is generated and only sha256(serverSeed) is
- *      published. The price is quoted flat at the previous round's close.
- *   2. Bets go in for 20s. Nobody, house included, can know the path.
- *   3. Lock. openPrice is stamped and the path is derived from the committed
- *      seed — after the money is in, so it cannot respond to it.
- *   4. 40s of ticking. Only the ticks already elapsed are broadcast.
- *   5. Settle. closePrice, the full path and the serverSeed are all revealed,
- *      so any player can recompute the round from scratch.
+ * Round flow:
+ *   1. Round opens. openPrice is the live print; chart ticks stream immediately.
+ *   2. Betting window — path keeps moving; players call up/down vs open.
+ *   3. Lock — betting closed; live ticks continue for the room's duration.
+ *   4. Settle — closePrice is the last live print; up/down/flat vs open.
  */
 
 export type PredictionPhase = 'betting' | 'locked' | 'settled'
@@ -40,12 +43,19 @@ export type Direction = 'up' | 'down'
 export type Outcome = Direction | 'flat'
 export type BetOutcome = 'won' | 'lost' | 'push'
 
+/** @deprecated Prefer per-room config from `prediction-durations`. */
 export const PREDICTION_BETTING_MS = 20_000
+/** @deprecated Prefer per-room config from `prediction-durations`. */
 export const PREDICTION_LOCKED_MS = 40_000
 export const PREDICTION_SETTLE_MS = 5_000
-/** One simulated price every 500ms → 80 ticks across the locked phase. */
 export const PREDICTION_TICK_MS = 500
-export const PREDICTION_STEPS = PREDICTION_LOCKED_MS / PREDICTION_TICK_MS
+export const PREDICTION_STEPS = (PREDICTION_BETTING_MS + PREDICTION_LOCKED_MS) / PREDICTION_TICK_MS
+
+export {
+  PREDICTION_DURATIONS,
+  isPredictionDuration,
+  type PredictionDurationSec,
+} from './prediction-durations'
 
 /**
  * A correct call pays 1.98x. The market is an honest coin flip (see the zero
@@ -63,7 +73,8 @@ export const PREDICTION_WIN_MULTIPLIER = 2 * (1 - HOUSE_EDGE)
 export const MIN_STAKE = UNIT / 10_000n // 0.0001, same floor as the instant games
 
 const HISTORY_LIMIT = 30
-const TICK_INTERVAL_MS = 250
+/** Sample / broadcast cadence — keep under tickMs so short rooms stay fluid. */
+const TICK_INTERVAL_MS = 100
 
 export interface PredictionPlayer {
   username: string
@@ -85,7 +96,12 @@ export interface PredictionHistoryEntry {
 }
 
 export interface PredictionAssetState {
+  /** Base symbol, e.g. BTC — not the DB room key. */
   asset: string
+  /** Expiry room in seconds: 5 | 10 | 40. */
+  durationSec: PredictionDurationSec
+  /** In-memory / DB room id, e.g. BTC:5. */
+  roomKey: string
   name: string
   color: string
   sigma: number
@@ -100,10 +116,13 @@ export interface PredictionAssetState {
   price: number
   closePrice: number | null
   outcome: Outcome | null
-  /** Ticks elapsed so far. The rest of the path stays server-side until settle. */
+  /** Ticks elapsed so far. */
   ticks: number[]
   pricePath: number[] | null
   phaseEndsAt: number
+  bettingMs: number
+  lockedMs: number
+  settleMs: number
   tickMs: number
   steps: number
   winMultiplier: number
@@ -114,6 +133,7 @@ export interface PredictionAssetState {
 
 export interface PredictionState {
   assets: PredictionAssetState[]
+  durations: PredictionDurationSec[]
 }
 
 export class PredictionError extends Error {
@@ -128,6 +148,8 @@ interface LivePlayer extends PredictionPlayer {
 
 interface LiveRound {
   asset: PredictionAsset
+  duration: PredictionDurationConfig
+  roomKey: string
   roundId: string
   roundIndex: number
   hash: string
@@ -136,7 +158,9 @@ interface LiveRound {
   openPrice: number
   phase: PredictionPhase
   phaseEndsAt: number
-  /** Empty until lock; sliced to `revealed` on the way out. */
+  /** Wall-clock when the round opened — drives live tick sampling. */
+  startedAt: number
+  /** Live samples since open, oldest first. */
   path: number[]
   revealed: number
   closePrice: number | null
@@ -158,11 +182,21 @@ class PredictionEngine {
   private listeners = new Set<(state: PredictionState) => void>()
 
   getState(): PredictionState {
-    return { assets: PREDICTION_ASSETS.map((a) => this.getAssetState(a.symbol)).filter(isPresent) }
+    const assets: PredictionAssetState[] = []
+    for (const asset of PREDICTION_ASSETS) {
+      for (const duration of PREDICTION_DURATIONS) {
+        const state = this.getRoomState(roomKey(asset.symbol, duration.sec))
+        if (state) assets.push(state)
+      }
+    }
+    return {
+      assets,
+      durations: PREDICTION_DURATIONS.map((d) => d.sec),
+    }
   }
 
-  getAssetState(symbol: string): PredictionAssetState | null {
-    const live = this.rounds.get(symbol)
+  getRoomState(key: string): PredictionAssetState | null {
+    const live = this.rounds.get(key)
     if (!live) return null
 
     const ticks = live.path.slice(0, live.revealed)
@@ -187,6 +221,8 @@ class PredictionEngine {
 
     return {
       asset: live.asset.symbol,
+      durationSec: live.duration.sec,
+      roomKey: live.roomKey,
       name: live.asset.name,
       color: live.asset.color,
       sigma: live.asset.sigma,
@@ -196,14 +232,17 @@ class PredictionEngine {
       hash: live.hash,
       serverSeed: settled ? live.serverSeed : null,
       openPrice: live.openPrice,
-      price: ticks.length > 0 ? ticks[ticks.length - 1] : live.openPrice,
+      price: ticks.length > 0 ? ticks[ticks.length - 1]! : live.openPrice,
       closePrice: live.closePrice,
       outcome: live.outcome,
       ticks,
       pricePath: settled ? live.path : null,
       phaseEndsAt: live.phaseEndsAt,
-      tickMs: PREDICTION_TICK_MS,
-      steps: PREDICTION_STEPS,
+      bettingMs: live.duration.bettingMs,
+      lockedMs: live.duration.lockedMs,
+      settleMs: live.duration.settleMs,
+      tickMs: live.duration.tickMs,
+      steps: stepsFor(live.duration),
       winMultiplier: PREDICTION_WIN_MULTIPLIER,
       players: players.map((p) => ({
         username: p.username,
@@ -214,7 +253,7 @@ class PredictionEngine {
         result: p.result,
       })),
       pool: { up: formatUsd(upUsd), down: formatUsd(downUsd), upCount, downCount },
-      history: this.history.get(symbol) ?? [],
+      history: this.history.get(live.roomKey) ?? [],
     }
   }
 
@@ -236,12 +275,25 @@ class PredictionEngine {
     }
   }
 
+  /** Stop the interval — used on HMR so a fresh engine can boot. */
+  dispose() {
+    if (this.timer) {
+      clearInterval(this.timer)
+      this.timer = null
+    }
+  }
+
   private async boot() {
     // Any round left mid-flight by a restart is abandoned rather than resumed;
     // its bets are refunded so nobody loses money to a deploy.
+    ensureLivePricePoller()
     await this.refundOrphans()
     await this.loadHistory()
-    for (const asset of PREDICTION_ASSETS) await this.startRound(asset)
+    for (const asset of PREDICTION_ASSETS) {
+      for (const duration of PREDICTION_DURATIONS) {
+        await this.startRound(asset, duration)
+      }
+    }
     this.timer = setInterval(() => {
       void this.tick()
     }, TICK_INTERVAL_MS)
@@ -249,22 +301,25 @@ class PredictionEngine {
 
   private async loadHistory() {
     for (const asset of PREDICTION_ASSETS) {
-      const rows = await prisma.predictionRound.findMany({
-        where: { asset: asset.symbol, status: 'settled', closePrice: { not: null } },
-        orderBy: { roundIndex: 'desc' },
-        take: HISTORY_LIMIT,
-      })
-      this.history.set(
-        asset.symbol,
-        rows.map((r) => ({
-          roundIndex: r.roundIndex,
-          openPrice: r.openPrice,
-          closePrice: r.closePrice as number,
-          outcome: outcomeOf(r.openPrice, r.closePrice as number),
-          hash: r.hash,
-          serverSeed: r.serverSeed,
-        })),
-      )
+      for (const duration of PREDICTION_DURATIONS) {
+        const key = roomKey(asset.symbol, duration.sec)
+        const rows = await prisma.predictionRound.findMany({
+          where: { asset: key, status: 'settled', closePrice: { not: null } },
+          orderBy: { roundIndex: 'desc' },
+          take: HISTORY_LIMIT,
+        })
+        this.history.set(
+          key,
+          rows.map((r) => ({
+            roundIndex: r.roundIndex,
+            openPrice: r.openPrice,
+            closePrice: r.closePrice as number,
+            outcome: outcomeOf(r.openPrice, r.closePrice as number),
+            hash: r.hash,
+            serverSeed: r.serverSeed,
+          })),
+        )
+      }
     }
   }
 
@@ -293,47 +348,79 @@ class PredictionEngine {
     }
   }
 
-  private async startRound(asset: PredictionAsset): Promise<void> {
+  private async startRound(
+    asset: PredictionAsset,
+    duration: PredictionDurationConfig,
+  ): Promise<void> {
+    const key = roomKey(asset.symbol, duration.sec)
+    const existing = this.rounds.get(key)
+    if (existing && existing.phase !== 'settled') return
+    // Drop a settled room so a failed recreate can retry cleanly next tick.
+    if (existing) this.rounds.delete(key)
+
+    const livePrint = getCachedLivePrice(asset.symbol)
+    const now = Date.now()
+    const lockAt = new Date(now + duration.bettingMs)
+    const settleAt = new Date(now + duration.bettingMs + duration.lockedMs)
+
     const last = await prisma.predictionRound.findFirst({
-      where: { asset: asset.symbol },
+      where: { asset: key },
       orderBy: { roundIndex: 'desc' },
       select: { roundIndex: true, openPrice: true, closePrice: true },
     })
-
-    const roundIndex = (last?.roundIndex ?? -1) + 1
-    // Carry on from where the last round finished so the chart is continuous.
-    // An orphaned round has no close, so fall back to the price it opened at.
     const carried = last?.closePrice ?? last?.openPrice ?? asset.basePrice
-    const openPrice = roundPrice(anchor(carried, asset.basePrice))
+    const openPrice = roundPrice(livePrint > 0 ? livePrint : carried)
 
-    const serverSeed = generateServerSeed()
-    const now = Date.now()
-    const lockAt = new Date(now + PREDICTION_BETTING_MS)
-    const settleAt = new Date(now + PREDICTION_BETTING_MS + PREDICTION_LOCKED_MS)
+    let created: {
+      id: string
+      hash: string
+      roundIndex: number
+      openPrice: number
+      serverSeed: string
+    } | null = null
+    let nextIndex = (last?.roundIndex ?? -1) + 1
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const serverSeed = generateServerSeed()
+      try {
+        created = await prisma.predictionRound.create({
+          data: {
+            asset: key,
+            roundIndex: nextIndex,
+            serverSeed,
+            hash: hashServerSeed(serverSeed),
+            status: 'betting',
+            openPrice,
+            lockAt,
+            settleAt,
+          },
+        })
+        break
+      } catch (error) {
+        if (
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === 'P2002' &&
+          attempt < 4
+        ) {
+          nextIndex += 1
+          continue
+        }
+        throw error
+      }
+    }
+    if (!created) return
 
-    const round = await prisma.predictionRound.create({
-      data: {
-        asset: asset.symbol,
-        roundIndex,
-        serverSeed,
-        hash: hashServerSeed(serverSeed),
-        status: 'betting',
-        openPrice,
-        lockAt,
-        settleAt,
-        // pricePath stays "[]" in the database until the round settles.
-      },
-    })
-
-    this.rounds.set(asset.symbol, {
+    this.rounds.set(key, {
       asset,
-      roundId: round.id,
-      roundIndex,
-      hash: round.hash,
-      serverSeed,
-      openPrice,
+      duration,
+      roomKey: key,
+      roundId: created.id,
+      roundIndex: created.roundIndex,
+      hash: created.hash,
+      serverSeed: created.serverSeed,
+      openPrice: created.openPrice,
       phase: 'betting',
       phaseEndsAt: lockAt.getTime(),
+      startedAt: now,
       path: [],
       revealed: 0,
       closePrice: null,
@@ -353,7 +440,7 @@ class PredictionEngine {
           await this.advance(live, now)
         } catch (error) {
           // One asset failing must not stall the other two.
-          console.error('[predictions] tick failed', live.asset.symbol, error)
+          console.error('[predictions] tick failed', live.roomKey, error)
         }
       }
     } finally {
@@ -362,53 +449,69 @@ class PredictionEngine {
   }
 
   private async advance(live: LiveRound, now: number) {
-    if (live.phase === 'betting') {
-      if (now >= live.phaseEndsAt) await this.lock(live)
-      return
-    }
+    if (live.phase === 'betting' || live.phase === 'locked') {
+      const grew = this.sampleLive(live, now)
+      if (grew) this.broadcast()
 
-    if (live.phase === 'locked') {
-      if (now >= live.phaseEndsAt) {
-        await this.settle(live)
+      if (live.phase === 'betting' && now >= live.phaseEndsAt) {
+        await this.lock(live)
         return
       }
-      const elapsed = now - (live.phaseEndsAt - PREDICTION_LOCKED_MS)
-      const revealed = Math.min(PREDICTION_STEPS, Math.max(0, Math.floor(elapsed / PREDICTION_TICK_MS)))
-      if (revealed !== live.revealed) {
-        live.revealed = revealed
-        this.broadcast()
+      if (live.phase === 'locked' && now >= live.phaseEndsAt) {
+        await this.settle(live)
+        return
       }
       return
     }
 
     if (live.phase === 'settled' && now >= live.phaseEndsAt) {
-      await this.startRound(live.asset)
+      await this.startRound(live.asset, live.duration)
     }
   }
 
-  private async lock(live: LiveRound) {
-    // Derived now, from a seed committed before the first bet: the path cannot
-    // react to how the money went in, and the price was quoted flat through the
-    // betting window so openPrice is unambiguous.
-    live.path = pricePath(
-      live.serverSeed,
-      roundClientSeed(live.asset.symbol, live.roundIndex),
-      live.roundIndex,
-      PREDICTION_STEPS,
-      live.openPrice,
-      live.asset.sigma,
+  /** Append live prints so the chart never freezes during betting or run. */
+  private sampleLive(live: LiveRound, now: number): boolean {
+    const elapsed = Math.max(0, now - live.startedAt)
+    const maxSteps = stepsFor(live.duration)
+    const expected = Math.min(
+      maxSteps,
+      Math.max(1, Math.floor(elapsed / live.duration.tickMs) + 1),
     )
+    if (expected <= live.path.length) return false
 
+    let price = roundPrice(getCachedLivePrice(live.asset.symbol))
+    if (!(price > 0)) {
+      price = live.path[live.path.length - 1] ?? live.openPrice
+    }
+
+    while (live.path.length < expected) {
+      live.path.push(price)
+    }
+    live.revealed = live.path.length
+    return true
+  }
+
+  private async lock(live: LiveRound) {
     await prisma.predictionRound.update({ where: { id: live.roundId }, data: { status: 'locked' } })
 
     live.phase = 'locked'
-    live.revealed = 0
-    live.phaseEndsAt = Date.now() + PREDICTION_LOCKED_MS
+    live.phaseEndsAt = Date.now() + live.duration.lockedMs
     this.broadcast()
   }
 
   private async settle(live: LiveRound) {
-    const closePrice = live.path.length > 0 ? live.path[live.path.length - 1] : live.openPrice
+    this.sampleLive(live, Date.now())
+    const lastLive = roundPrice(getCachedLivePrice(live.asset.symbol))
+    const closePrice =
+      lastLive > 0
+        ? lastLive
+        : live.path.length > 0
+          ? live.path[live.path.length - 1]!
+          : live.openPrice
+    if (live.path.length === 0 || live.path[live.path.length - 1] !== closePrice) {
+      live.path.push(closePrice)
+      live.revealed = live.path.length
+    }
     const outcome = outcomeOf(live.openPrice, closePrice)
 
     // Reveal the seed and the whole path together with the result.
@@ -452,6 +555,8 @@ class PredictionEngine {
               nonce: live.roundIndex,
               state: JSON.stringify({
                 asset: live.asset.symbol,
+                durationSec: live.duration.sec,
+                roomKey: live.roomKey,
                 roundIndex: live.roundIndex,
                 direction,
                 openPrice: live.openPrice,
@@ -460,9 +565,9 @@ class PredictionEngine {
                 result,
                 hash: live.hash,
                 serverSeed: live.serverSeed,
-                clientSeed: roundClientSeed(live.asset.symbol, live.roundIndex),
+                clientSeed: roundClientSeed(live.roomKey, live.roundIndex),
                 sigma: live.asset.sigma,
-                steps: PREDICTION_STEPS,
+                steps: stepsFor(live.duration),
               }),
             },
           })
@@ -495,10 +600,10 @@ class PredictionEngine {
     }
 
     live.phase = 'settled'
-    live.revealed = PREDICTION_STEPS
+    live.revealed = stepsFor(live.duration)
     live.closePrice = closePrice
     live.outcome = outcome
-    live.phaseEndsAt = Date.now() + PREDICTION_SETTLE_MS
+    live.phaseEndsAt = Date.now() + live.duration.settleMs
 
     const entry: PredictionHistoryEntry = {
       roundIndex: live.roundIndex,
@@ -508,8 +613,7 @@ class PredictionEngine {
       hash: live.hash,
       serverSeed: live.serverSeed,
     }
-    const symbol = live.asset.symbol
-    this.history.set(symbol, [entry, ...(this.history.get(symbol) ?? [])].slice(0, HISTORY_LIMIT))
+    this.history.set(live.roomKey, [entry, ...(this.history.get(live.roomKey) ?? [])].slice(0, HISTORY_LIMIT))
     this.broadcast()
   }
 
@@ -518,6 +622,7 @@ class PredictionEngine {
     userId: string
     username: string
     asset: string
+    durationSec?: number
     currency: string
     stake: bigint
     direction: Direction
@@ -525,12 +630,17 @@ class PredictionEngine {
     await this.ensureRunning()
 
     if (!isPredictionAsset(params.asset)) throw new PredictionError(`Unknown asset: ${params.asset}`)
+    const durationSec = params.durationSec ?? 40
+    if (!isPredictionDuration(durationSec)) {
+      throw new PredictionError(`Unsupported duration: ${durationSec}s`)
+    }
     if (!isCurrency(params.currency)) throw new PredictionError(`Unsupported currency: ${params.currency}`)
     if (params.stake < MIN_STAKE) {
       throw new PredictionError(`Minimum stake is ${fromMinor(MIN_STAKE, params.currency)} ${params.currency}`)
     }
 
-    const live = this.rounds.get(params.asset)
+    const key = roomKey(params.asset, durationSec)
+    const live = this.rounds.get(key)
     if (!live) throw new PredictionError('Round not ready')
     if (live.phase !== 'betting') throw new PredictionError('Betting is closed for this round')
     if (live.players.has(params.userId)) throw new PredictionError('You already have a bet this round')
@@ -575,6 +685,8 @@ class PredictionEngine {
     return {
       betId: bet.id,
       asset: live.asset.symbol,
+      durationSec: live.duration.sec,
+      roomKey: live.roomKey,
       roundIndex: live.roundIndex,
       hash: live.hash,
       direction: params.direction,
@@ -596,27 +708,6 @@ class PredictionEngine {
   }
 }
 
-/** How far the simulated price may wander from its base before it is reset. */
-const PRICE_BAND = 4
-
-/**
- * A driftless walk wanders. Left alone for weeks of uptime a price will end up
- * at some multiple, or some fraction, of where it started and stop looking like
- * a market at all, so if it leaves a 4x band the simulation restarts from the
- * asset's base price.
- *
- * This is cosmetic and it cannot move anybody's odds. It runs only BETWEEN
- * rounds, before the next round's openPrice is committed and before a single
- * bet is taken, and every round's walk is symmetric about whatever open it is
- * handed. Nudging the price back *during* a round — mean reversion — is the
- * dishonest version of this: it would make one direction likelier than the
- * other, which is precisely what the zero-drift rule exists to prevent.
- */
-function anchor(carried: number, basePrice: number): number {
-  if (carried > basePrice * PRICE_BAND || carried < basePrice / PRICE_BAND) return basePrice
-  return carried
-}
-
 function outcomeOf(openPrice: number, closePrice: number): Outcome {
   if (closePrice > openPrice) return 'up'
   if (closePrice < openPrice) return 'down'
@@ -629,7 +720,13 @@ function isPresent<T>(value: T | null): value is T {
 
 export { getPredictionAsset, PREDICTION_ASSETS }
 
-// One engine per process — pinned to globalThis so it survives HMR in dev and any
-// per-route module duplication in production.
+// One engine per process — pinned to globalThis so it survives route duplication.
+// In dev, replace on HMR so live-price / timing changes take effect.
 const globalForPredictions = globalThis as unknown as { predictionEngine?: PredictionEngine }
+
+if (process.env.NODE_ENV !== 'production' && globalForPredictions.predictionEngine) {
+  globalForPredictions.predictionEngine.dispose?.()
+  globalForPredictions.predictionEngine = undefined
+}
+
 export const predictionEngine = (globalForPredictions.predictionEngine ??= new PredictionEngine())

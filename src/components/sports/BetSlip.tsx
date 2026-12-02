@@ -351,7 +351,7 @@ export function BetSlip() {
                 onClick={() => setSheetOpen(true)}
                 className="flex w-full items-center gap-3 px-4 py-3 text-left"
               >
-                <span className="tabular flex size-8 shrink-0 items-center justify-center rounded-full bg-brand text-sm font-bold text-black">
+                <span className="tabular flex size-8 shrink-0 items-center justify-center rounded-full bg-brand text-sm font-bold text-white">
                   {legs.length}
                 </span>
                 <span className="min-w-0 flex-1">

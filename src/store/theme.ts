@@ -22,7 +22,7 @@ function applyTheme(theme: Theme) {
   document.documentElement.dataset.theme = theme
   // Keeps mobile browser chrome in step with the page instead of the metadata default.
   const meta = document.querySelector('meta[name="theme-color"]')
-  if (meta) meta.setAttribute('content', theme === 'light' ? '#f5f7fa' : '#232626')
+  if (meta) meta.setAttribute('content', theme === 'light' ? '#f5f7fa' : '#0e172a')
 }
 
 function persistTheme(theme: Theme) {

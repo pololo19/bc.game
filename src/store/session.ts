@@ -21,12 +21,18 @@ interface SessionState {
   loading: boolean
   authOpen: boolean
   authMode: 'login' | 'register'
+  profileOpen: boolean
+  spinOpen: boolean
 
   refresh: () => Promise<void>
   setCurrency: (code: string) => void
   setBalance: (code: string, amount: string) => void
   openAuth: (mode?: 'login' | 'register') => void
   closeAuth: () => void
+  openProfile: () => void
+  closeProfile: () => void
+  openSpin: () => void
+  closeSpin: () => void
   logout: () => Promise<void>
 }
 
@@ -41,6 +47,8 @@ export const useSession = create<SessionState>((set, get) => ({
   loading: true,
   authOpen: false,
   authMode: 'login',
+  profileOpen: false,
+  spinOpen: false,
 
   refresh: async () => {
     const sequence = ++refreshSequence
@@ -79,13 +87,18 @@ export const useSession = create<SessionState>((set, get) => ({
     set({ balances: { ...get().balances, [code]: amount } })
   },
 
-  openAuth: (mode = 'login') => set({ authOpen: true, authMode: mode }),
+  openAuth: (mode = 'login') =>
+    set({ authOpen: true, authMode: mode, profileOpen: false, spinOpen: false }),
   closeAuth: () => set({ authOpen: false }),
+  openProfile: () => set({ profileOpen: true, authOpen: false, spinOpen: false }),
+  closeProfile: () => set({ profileOpen: false }),
+  openSpin: () => set({ spinOpen: true, authOpen: false, profileOpen: false }),
+  closeSpin: () => set({ spinOpen: false }),
 
   logout: async () => {
     await fetch('/api/auth/logout', { method: 'POST' })
     refreshSequence += 1
-    set({ user: null, balances: {} })
+    set({ user: null, balances: {}, profileOpen: false, spinOpen: false })
   },
 }))
 

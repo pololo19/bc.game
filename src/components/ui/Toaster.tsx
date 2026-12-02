@@ -1,52 +1,165 @@
 'use client'
 
-import { CheckCircle2, Info, XCircle } from 'lucide-react'
-import { useToasts } from '@/store/toast'
+import { useEffect, useState } from 'react'
+import { AlertTriangle, Check, Info, X } from 'lucide-react'
+import { useToasts, type Toast, type ToastTone } from '@/store/toast'
 import { cn } from '@/lib/utils'
 
-const ICONS = {
+const TITLES: Record<ToastTone, string> = {
+  success: 'Success',
+  error: 'Something went wrong',
+  info: 'Notice',
+}
+
+const ICONS: Record<ToastTone, typeof Check> = {
+  success: Check,
+  error: AlertTriangle,
   info: Info,
-  success: CheckCircle2,
-  error: XCircle,
 }
 
-const TONES = {
-  info: 'border-line text-ink',
-  success: 'border-brand/40 text-brand',
-  error: 'border-danger/40 text-danger',
-}
-
+/**
+ * Bonanza toast stack — top-right under the header. Glass card + tone glow + timed bar.
+ */
 export function Toaster() {
   const { toasts, dismiss } = useToasts()
 
   return (
     <div
       aria-live="polite"
-      /*
-       * Top-right, clear of the sticky header rather than tucked right under
-       * it: `--spacing-header` (globals.css) is the same token the header,
-       * sidebar and chat panel size themselves against, so this drops one
-       * `1rem` gap below the bar however tall it is, instead of a number that
-       * would drift out of sync with it.
-       */
-      className="pointer-events-none fixed top-[calc(var(--spacing-header)+1rem)] right-4 z-[60] flex w-[min(92vw,26rem)] flex-col gap-2"
+      aria-relevant="additions"
+      className={cn(
+        'pointer-events-none fixed right-3 z-[70] flex w-[min(92vw,24.5rem)] flex-col items-stretch gap-2.5 sm:right-4',
+        'top-[calc(var(--spacing-header)+0.65rem)]',
+      )}
     >
-      {toasts.map((t) => {
-        const Icon = ICONS[t.tone]
-        return (
-          <button
-            key={t.id}
-            onClick={() => dismiss(t.id)}
-            className={cn(
-              'animate-rise pointer-events-auto flex items-center gap-2.5 rounded-xl border bg-panel/95 px-4 py-3 text-left text-sm shadow-xl backdrop-blur',
-              TONES[t.tone],
-            )}
-          >
-            <Icon className="size-4 shrink-0" />
-            <span className="text-ink">{t.message}</span>
-          </button>
-        )
-      })}
+      {toasts.map((t) => (
+        <ToastCard key={t.id} toast={t} onDismiss={() => dismiss(t.id)} />
+      ))}
     </div>
   )
+}
+
+function ToastCard({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }) {
+  const Icon = ICONS[toast.tone]
+  const [entered, setEntered] = useState(false)
+
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setEntered(true))
+    return () => cancelAnimationFrame(id)
+  }, [])
+
+  return (
+    <div
+      role="status"
+      className={cn(
+        'bz-toast pointer-events-auto relative w-full overflow-hidden',
+        'rounded-2xl border backdrop-blur-xl',
+        'shadow-[0_18px_50px_-18px_rgba(0,0,0,0.75)]',
+        'transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
+        entered ? 'translate-x-0 opacity-100' : 'translate-x-3 opacity-0',
+        toneShell(toast.tone),
+      )}
+    >
+      {/* Soft tone wash */}
+      <div
+        aria-hidden
+        className={cn('pointer-events-none absolute inset-0 opacity-90', toneWash(toast.tone))}
+      />
+
+      <div className="relative flex items-start gap-3 px-3.5 py-3.5">
+        <span
+          className={cn(
+            'mt-0.5 grid size-9 shrink-0 place-items-center rounded-xl',
+            'ring-1 ring-inset',
+            toneIcon(toast.tone),
+          )}
+        >
+          <Icon className="size-4" strokeWidth={2.4} />
+        </span>
+
+        <div className="min-w-0 flex-1 pt-0.5">
+          <p className={cn('text-[11px] font-bold tracking-[0.08em] uppercase', toneTitle(toast.tone))}>
+            {TITLES[toast.tone]}
+          </p>
+          <p className="mt-0.5 text-[13px] leading-snug font-medium text-ink/95">{toast.message}</p>
+        </div>
+
+        <button
+          type="button"
+          onClick={onDismiss}
+          aria-label="Dismiss notification"
+          className={cn(
+            'grid size-7 shrink-0 place-items-center rounded-lg',
+            'text-faint transition-colors hover:bg-white/8 hover:text-ink',
+            'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand',
+          )}
+        >
+          <X className="size-3.5" strokeWidth={2.5} />
+        </button>
+      </div>
+
+      {/* Timed dismiss rail */}
+      <div className="relative h-[3px] bg-black/25">
+        <span
+          className={cn('bz-toast-progress absolute inset-y-0 left-0 block', toneRail(toast.tone))}
+          style={{ animationDuration: `${toast.duration}ms` }}
+        />
+      </div>
+    </div>
+  )
+}
+
+function toneShell(tone: ToastTone) {
+  switch (tone) {
+    case 'success':
+      return 'border-brand/35 bg-panel/95'
+    case 'error':
+      return 'border-danger/40 bg-panel/95'
+    default:
+      return 'border-info/35 bg-panel/95'
+  }
+}
+
+function toneWash(tone: ToastTone) {
+  switch (tone) {
+    case 'success':
+      return 'bg-[radial-gradient(120%_90%_at_0%_0%,rgba(0,186,230,0.22),transparent_55%)]'
+    case 'error':
+      return 'bg-[radial-gradient(120%_90%_at_0%_0%,rgba(255,92,92,0.26),transparent_55%)]'
+    default:
+      return 'bg-[radial-gradient(120%_90%_at_0%_0%,rgba(91,140,255,0.22),transparent_55%)]'
+  }
+}
+
+function toneRail(tone: ToastTone) {
+  switch (tone) {
+    case 'success':
+      return 'bg-brand'
+    case 'error':
+      return 'bg-danger'
+    default:
+      return 'bg-info'
+  }
+}
+
+function toneIcon(tone: ToastTone) {
+  switch (tone) {
+    case 'success':
+      return 'bg-brand/18 text-brand ring-brand/35 shadow-[0_0_20px_-4px_rgba(0,186,230,0.7)]'
+    case 'error':
+      return 'bg-danger/18 text-danger ring-danger/40 shadow-[0_0_20px_-4px_rgba(255,92,92,0.7)]'
+    default:
+      return 'bg-info/18 text-info ring-info/35 shadow-[0_0_20px_-4px_rgba(91,140,255,0.65)]'
+  }
+}
+
+function toneTitle(tone: ToastTone) {
+  switch (tone) {
+    case 'success':
+      return 'text-brand'
+    case 'error':
+      return 'text-danger'
+    default:
+      return 'text-info'
+  }
 }

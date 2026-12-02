@@ -5,6 +5,7 @@ import { prisma } from './db'
 import { readSession } from './session'
 import { generateClientSeed, generateServerSeed, hashServerSeed } from './provably-fair'
 import { CURRENCIES, DEFAULT_CURRENCY, UNIT } from './currencies'
+import { applyReferralSignup, generateReferralCode } from './referral'
 
 const scrypt = promisify(scryptCb) as (p: string, s: Buffer, k: number) => Promise<Buffer>
 
@@ -66,47 +67,78 @@ export async function createUser(input: {
   username: string
   email: string
   password: string
-}): Promise<AuthedUser> {
+  /** Optional invite code from a friend's referral link. */
+  referralCode?: string | null
+}): Promise<AuthedUser & { referralBonus?: { currency: string; amount: string } | null }> {
   const passwordHash = await hashPassword(input.password)
   const serverSeed = generateServerSeed()
+  const referralCode = generateReferralCode()
 
-  return prisma.$transaction(async (tx) => {
-    const user = await tx.user.create({
-      data: {
-        username: input.username,
-        email: input.email.toLowerCase(),
-        passwordHash,
-        balances: {
-          create: CURRENCIES.map((c) => ({
-            currency: c.code,
-            // Demo credits: everyone starts with a playable bankroll.
-            amount: c.code === DEFAULT_CURRENCY ? 1000n * UNIT : 0n,
-          })),
-        },
-        seeds: {
-          create: {
-            serverSeed,
-            serverSeedHash: hashServerSeed(serverSeed),
-            clientSeed: generateClientSeed(),
-            active: true,
+  let referrerId: string | null = null
+  if (input.referralCode?.trim()) {
+    const referrer = await prisma.user.findFirst({
+      where: { referralCode: input.referralCode.trim().toUpperCase() },
+      select: { id: true },
+    })
+    referrerId = referrer?.id ?? null
+  }
+
+  // Aiven round-trips are slow enough that the default 5s interactive
+  // transaction window expires mid-create; keep hashing outside and give the
+  // write enough room to finish.
+  return prisma.$transaction(
+    async (tx) => {
+      const user = await tx.user.create({
+        data: {
+          username: input.username,
+          email: input.email.toLowerCase(),
+          avatar: '/img/avatar-1.png',
+          passwordHash,
+          referralCode,
+          balances: {
+            create: CURRENCIES.map((c) => ({
+              currency: c.code,
+              // Demo credits: everyone starts with a playable bankroll.
+              amount: c.code === DEFAULT_CURRENCY ? 1000n * UNIT : 0n,
+            })),
+          },
+          seeds: {
+            create: {
+              serverSeed,
+              serverSeedHash: hashServerSeed(serverSeed),
+              clientSeed: generateClientSeed(),
+              active: true,
+            },
           },
         },
-      },
-      select: { id: true, username: true, email: true, avatar: true, role: true, wagered: true, createdAt: true },
-    })
+        select: { id: true, username: true, email: true, avatar: true, role: true, wagered: true, createdAt: true },
+      })
 
-    await tx.transaction.create({
-      data: {
-        userId: user.id,
-        currency: DEFAULT_CURRENCY,
-        amount: 1000n * UNIT,
-        type: 'bonus',
-        balanceAfter: 1000n * UNIT,
-      },
-    })
+      await tx.transaction.create({
+        data: {
+          userId: user.id,
+          currency: DEFAULT_CURRENCY,
+          amount: 1000n * UNIT,
+          type: 'bonus',
+          balanceAfter: 1000n * UNIT,
+        },
+      })
 
-    return user
-  })
+      let referralBonus: { currency: string; amount: string } | null = null
+      if (referrerId && referrerId !== user.id) {
+        const rewarded = await applyReferralSignup(tx, {
+          refereeId: user.id,
+          referrerId,
+        })
+        if (rewarded) {
+          referralBonus = { currency: rewarded.currency, amount: rewarded.refereeBonus }
+        }
+      }
+
+      return { ...user, referralBonus }
+    },
+    { timeout: 20_000, maxWait: 10_000 },
+  )
 }
 
 export async function authenticate(identifier: string, password: string) {

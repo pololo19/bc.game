@@ -74,36 +74,39 @@ export async function startMines(params: {
   const existing = await prisma.minesGame.findFirst({ where: { userId, status: 'active' } })
   if (existing) throw new MinesError('You already have a Mines round in progress')
 
-  const game = await prisma.$transaction(async (tx) => {
-    const seed = await tx.seed.findFirst({ where: { userId, active: true } })
-    if (!seed) throw new MinesError('No active seed pair')
+  const game = await prisma.$transaction(
+    async (tx) => {
+      const seed = await tx.seed.findFirst({ where: { userId, active: true } })
+      if (!seed) throw new MinesError('No active seed pair')
 
-    const claimed = await tx.seed.update({
-      where: { id: seed.id },
-      data: { nonce: { increment: 1 } },
-      select: { nonce: true, serverSeed: true, clientSeed: true },
-    })
+      const claimed = await tx.seed.update({
+        where: { id: seed.id },
+        data: { nonce: { increment: 1 } },
+        select: { nonce: true, serverSeed: true, clientSeed: true },
+      })
 
-    // The board is fixed here, before a single tile is picked.
-    const draws = floats(claimed.serverSeed, claimed.clientSeed, claimed.nonce, mineCount)
-    const mines = minesFromFloats(draws, mineCount)
+      // The board is fixed here, before a single tile is picked.
+      const draws = floats(claimed.serverSeed, claimed.clientSeed, claimed.nonce, mineCount)
+      const mines = minesFromFloats(draws, mineCount)
 
-    await debit(tx, userId, currency, wager, 'wager')
-    await trackWager(tx, userId, currency, wager)
+      await debit(tx, userId, currency, wager, 'wager')
+      await trackWager(tx, userId, currency, wager)
 
-    return tx.minesGame.create({
-      data: {
-        userId,
-        currency,
-        wager,
-        mineCount,
-        minePositions: JSON.stringify(mines),
-        revealed: '[]',
-        seedId: seed.id,
-        nonce: claimed.nonce,
-      },
-    })
-  })
+      return tx.minesGame.create({
+        data: {
+          userId,
+          currency,
+          wager,
+          mineCount,
+          minePositions: JSON.stringify(mines),
+          revealed: '[]',
+          seedId: seed.id,
+          nonce: claimed.nonce,
+        },
+      })
+    },
+    { timeout: 20_000, maxWait: 10_000 },
+  )
 
   return view(game)
 }
@@ -113,7 +116,8 @@ export async function revealTile(userId: string, tile: number): Promise<MinesVie
     throw new MinesError('Invalid tile')
   }
 
-  return prisma.$transaction(async (tx) => {
+  return prisma.$transaction(
+    async (tx) => {
     const game = await tx.minesGame.findFirst({ where: { userId, status: 'active' } })
     if (!game) throw new MinesError('No Mines round in progress')
 
@@ -181,11 +185,14 @@ export async function revealTile(userId: string, tile: number): Promise<MinesVie
       data: { revealed: JSON.stringify(next) },
     })
     return view(updated)
-  })
+  },
+  { timeout: 20_000, maxWait: 10_000 },
+  )
 }
 
 export async function cashoutMines(userId: string, username: string): Promise<MinesView> {
-  const result = await prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(
+    async (tx) => {
     const game = await tx.minesGame.findFirst({ where: { userId, status: 'active' } })
     if (!game) throw new MinesError('No Mines round in progress')
 
@@ -229,7 +236,9 @@ export async function cashoutMines(userId: string, username: string): Promise<Mi
     })
 
     return { game: done, multiplier, payout }
-  })
+  },
+  { timeout: 20_000, maxWait: 10_000 },
+  )
 
   publish('bets', {
     id: result.game.id,

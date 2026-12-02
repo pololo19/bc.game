@@ -7,12 +7,13 @@ import { json, fail } from '@/lib/api'
 
 const schema = z.object({
   asset: z.string(),
+  durationSec: z.union([z.literal(5), z.literal(10), z.literal(40)]).default(40),
   currency: z.string(),
   stake: z.string(),
   direction: z.enum(['up', 'down']),
 })
 
-/** Call the next 40 seconds. Correct pays 1.98x; a dead-flat close is refunded. */
+/** Call the selected expiry. Correct pays 1.98x; a dead-flat close is refunded. */
 export async function POST(req: Request) {
   try {
     const user = await requireUser()
@@ -21,6 +22,7 @@ export async function POST(req: Request) {
       userId: user.id,
       username: user.username,
       asset: body.asset,
+      durationSec: body.durationSec,
       currency: body.currency,
       stake: toMinor(body.stake),
       direction: body.direction,

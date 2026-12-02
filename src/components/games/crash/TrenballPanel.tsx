@@ -204,7 +204,7 @@ export function TrenballPanel({
 
   return (
     <section className="flex flex-col gap-3" aria-label="Trenball">
-      {/* Stake — same control shape as shared/BetControls -------------------- */}
+      {/* Stake — BC.Game puts amount + chips above the four colour bets. */}
       <div>
         <div className="mb-1.5 flex items-center justify-between text-xs font-medium text-muted">
           <span>Bet amount</span>
@@ -231,33 +231,34 @@ export function TrenballPanel({
           <span className="shrink-0 font-bold" style={{ color: config.color }}>
             {config.symbol}
           </span>
-          <button
-            type="button"
-            onClick={() => adjust((n) => n / 2n)}
-            className={INPUT_BUTTON}
-          >
+          <button type="button" onClick={() => adjust((n) => n / 2n)} className={INPUT_BUTTON}>
             ½
           </button>
-          <button
-            type="button"
-            onClick={() => adjust((n) => n * 2n)}
-            className={INPUT_BUTTON}
-          >
+          <button type="button" onClick={() => adjust((n) => n * 2n)} className={INPUT_BUTTON}>
             2×
           </button>
         </div>
         {overBalance && <p className="mt-1 text-xs text-danger">Not enough {currency}</p>}
       </div>
 
-
       <div className="grid grid-cols-4 gap-2">
-        {['1', '10', '100', '1000'].map((value) => <button key={value} type="button" onClick={() => setStake(value)} className="h-8 rounded-lg bg-elevated/30 text-xs font-bold text-muted">{value === '1000' ? '1.0k' : value}</button>)}
+        {['1', '10', '100', '1000'].map((value) => (
+          <button
+            key={value}
+            type="button"
+            onClick={() => setStake(value)}
+            className="h-8 rounded-lg bg-elevated/55 text-xs font-bold text-muted transition-colors hover:bg-elevated hover:text-ink"
+          >
+            {value === '1000' ? '1.0k' : value}
+          </button>
+        ))}
       </div>
-      {/* Four picks --------------------------------------------------------- */}
+
+      {/* Four picks — always one horizontal strip like BC.Game Trenball. */}
       {user ? (
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="grid grid-cols-4 gap-2">
           {TRENBALL_PICKS.map((pick) => (
-            <div key={pick} className="flex flex-col gap-1">
+            <div key={pick} className="flex min-w-0 flex-col gap-1.5">
               <PickButton
                 pick={pick}
                 backedWager={forNext ? null : backed.get(pick) ?? null}
@@ -267,8 +268,6 @@ export function TrenballPanel({
                 loading={pending.has(pick)}
                 title={reasonFor(pick)}
                 onClick={() => {
-                  // The queued pick's button IS its cancel — same flip the
-                  // classic panel makes turning "Bet" into "Cancel queued bet".
                   if (queued.has(pick)) onCancelQueue(pick)
                   else void place(pick)
                 }}
@@ -278,17 +277,15 @@ export function TrenballPanel({
           ))}
         </div>
       ) : (
-        /* Logged out: the prices stay on screen, because they are the thing a
-           visitor is here to read. Only the action needs an account. */
         <div className="flex flex-col gap-2">
-          <Button size="xl" onClick={() => openAuth('login')} className="w-full">
+          <Button size="xl" onClick={() => openAuth('login')} className="bz-play h-14 w-full text-white">
             Sign in to play
           </Button>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="grid grid-cols-4 gap-2">
             {TRENBALL_PICKS.map((pick) => (
               <div
                 key={pick}
-                className="flex flex-col items-center gap-1 rounded-lg border-b-[3px] bg-elevated px-2 py-2"
+                className="flex flex-col items-center gap-1 rounded-lg border-b-[3px] bg-elevated px-1.5 py-2.5"
                 style={{ borderBottomColor: PICK_TONE[pick] }}
               >
                 <span className="flex items-center gap-1.5 text-xs font-bold text-ink">
@@ -373,7 +370,7 @@ function PickButton({
         waiting ? `Cancel the queued ${PICK_LABEL[pick]} bet` : `Bet ${PICK_LABEL[pick]} — ${title}`
       }
       className={cn(
-        'flex h-12 flex-col items-center justify-center gap-0.5 rounded-lg border-b-[3px] text-sm font-bold transition-colors',
+        'flex h-14 flex-col items-center justify-center gap-0.5 rounded-lg border-b-[3px] text-sm font-bold transition-colors',
         waiting ? 'text-black' : 'bg-elevated text-ink',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
         dead ? 'cursor-not-allowed opacity-60' : 'hover:bg-line',

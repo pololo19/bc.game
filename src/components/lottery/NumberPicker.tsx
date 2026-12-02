@@ -150,7 +150,7 @@ export function NumberPicker({ poolSize, pickCount, selected, onChange, disabled
                 'tabular flex aspect-square items-center justify-center rounded-full border text-sm font-bold transition-colors',
                 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
                 picked
-                  ? 'border-brand bg-brand text-black'
+                  ? 'border-brand bg-brand text-white'
                   : 'border-line bg-surface text-muted hover:border-brand/50 hover:text-ink',
                 disabled && 'cursor-not-allowed opacity-50 hover:border-line hover:text-muted',
               )}

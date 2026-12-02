@@ -1,19 +1,20 @@
 @import 'tailwindcss';
 
 @theme {
-  --color-canvas: #232626;
-  --color-surface: #292d2e;
-  --color-panel: #292d2e;
-  --color-elevated: #444e4f;
-  --color-line: #3a4142;
-  --color-line-soft: #303636;
+  /* Bonenza navy shell — panels, rails and cards share this palette site-wide. */
+  --color-canvas: #0e172a;
+  --color-surface: #283548;
+  --color-panel: #0c2442;
+  --color-elevated: #1e293b;
+  --color-line: #334155;
+  --color-line-soft: #1e3a5f;
 
-  --color-ink: #f5f6f7;
-  --color-muted: #b3bec1;
-  --color-faint: #829094;
+  --color-ink: #ffffff;
+  --color-muted: #98a7b5;
+  --color-faint: #64748b;
 
-  --color-brand: #20df83;
-  --color-brand-dim: #16a75a;
+  --color-brand: #00bae6;
+  --color-brand-dim: #0090b4;
   --color-gold: #f6c945;
   /* The one hue the palette was missing: the crash history strip needs THREE
      warm-to-cool bands (under 2x, 2x-10x, 10x+) and `gold` can only carry one. */
@@ -36,7 +37,7 @@
    * `--spacing-*` is the namespace that feeds every size utility, so this is
    * `h-header` here and `top-header` the day something needs to hang off it.
    */
-  --spacing-header: 4rem;
+  --spacing-header: 4.375rem;
 }
 
 /*
@@ -67,26 +68,26 @@
 html[data-theme='dark'] {
   color-scheme: dark;
 
-  --color-canvas: #232626;
-  --color-surface: #292d2e;
-  --color-panel: #292d2e;
-  --color-elevated: #444e4f;
-  --color-line: #3a4142;
-  --color-line-soft: #303636;
+  --color-canvas: #0e172a;
+  --color-surface: #283548;
+  --color-panel: #0c2442;
+  --color-elevated: #1e293b;
+  --color-line: #334155;
+  --color-line-soft: #1e3a5f;
 
-  --color-ink: #f5f6f7;
-  --color-muted: #b3bec1;
-  --color-faint: #829094;
+  --color-ink: #ffffff;
+  --color-muted: #98a7b5;
+  --color-faint: #64748b;
 
-  --color-brand: #20df83;
-  --color-brand-dim: #16a75a;
+  --color-brand: #00bae6;
+  --color-brand-dim: #0090b4;
   --color-gold: #f6c945;
   --color-orange: #ff9a3d;
   --color-danger: #ff5c5c;
   --color-info: #5b8cff;
   --color-violet: #a479ff;
 
-  --scrollbar-thumb-hover: #596465;
+  --scrollbar-thumb-hover: #475569;
 }
 
 html[data-theme='light'] {
@@ -136,26 +137,26 @@ html[data-theme='light'] {
  * stayed dark.
  */
 .dark-rail {
-  --color-canvas: #232626;
-  --color-surface: #292d2e;
-  --color-panel: #292d2e;
-  --color-elevated: #444e4f;
-  --color-line: #3a4142;
-  --color-line-soft: #303636;
+  --color-canvas: #0e172a;
+  --color-surface: #283548;
+  --color-panel: #0c2442;
+  --color-elevated: #1e293b;
+  --color-line: #334155;
+  --color-line-soft: #1e3a5f;
 
-  --color-ink: #f5f6f7;
-  --color-muted: #b3bec1;
-  --color-faint: #829094;
+  --color-ink: #ffffff;
+  --color-muted: #98a7b5;
+  --color-faint: #64748b;
 
-  --color-brand: #20df83;
-  --color-brand-dim: #16a75a;
+  --color-brand: #00bae6;
+  --color-brand-dim: #0090b4;
   --color-gold: #f6c945;
   --color-orange: #ff9a3d;
   --color-danger: #ff5c5c;
   --color-info: #5b8cff;
   --color-violet: #a479ff;
 
-  --scrollbar-thumb-hover: #596465;
+  --scrollbar-thumb-hover: #475569;
 }
 
 /* White cards on a near-white ground need more than a hairline to read as cards. */
@@ -201,8 +202,9 @@ body {
 @layer utilities {
   .panel {
     background: var(--color-panel);
-    border: 1px solid var(--color-line-soft);
+    border: 1px solid color-mix(in srgb, var(--color-line) 55%, transparent);
     border-radius: var(--radius-card);
+    box-shadow: 0 8px 24px -16px rgb(0 0 0 / 0.55);
   }
   .glow-brand {
     box-shadow:
@@ -277,6 +279,22 @@ body {
   animation: rise 0.22s ease-out;
 }
 
+/* Bonanza toast — timed dismiss rail shrinks left → right. */
+@keyframes bz-toast-progress {
+  from {
+    width: 100%;
+  }
+  to {
+    width: 0%;
+  }
+}
+.bz-toast-progress {
+  width: 100%;
+  animation-name: bz-toast-progress;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
 @keyframes pop {
   0% {
     transform: scale(0.86);
@@ -309,6 +327,425 @@ body {
   animation: pulse-ring 1.4s ease-out infinite;
 }
 
+/* Limbo flight presentation — stars, flame, trail, orbit, settle. */
+@keyframes limbo-twinkle {
+  0%,
+  100% {
+    opacity: 0.2;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.35);
+  }
+}
+.limbo-twinkle {
+  animation: limbo-twinkle 2.8s ease-in-out infinite;
+}
+
+@keyframes limbo-star-warp {
+  0% {
+    transform: translateY(0) scaleY(1);
+  }
+  100% {
+    transform: translateY(28px) scaleY(1.8);
+  }
+}
+.limbo-star-warp {
+  animation: limbo-star-warp 0.55s linear infinite;
+}
+
+@keyframes limbo-streak {
+  0% {
+    transform: translateY(-20%);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: translateY(130%);
+    opacity: 0;
+  }
+}
+.limbo-streak {
+  animation: limbo-streak 0.7s linear infinite;
+}
+
+@keyframes limbo-flame {
+  0%,
+  100% {
+    transform: scaleY(1) scaleX(1);
+    opacity: 0.95;
+  }
+  40% {
+    transform: scaleY(1.22) scaleX(0.86);
+    opacity: 1;
+  }
+  70% {
+    transform: scaleY(0.88) scaleX(1.1);
+    opacity: 0.8;
+  }
+}
+.limbo-flame {
+  animation: limbo-flame 0.2s ease-in-out infinite;
+  transform-box: fill-box;
+}
+
+@keyframes limbo-asset-flame {
+  0%,
+  100% {
+    transform: translateX(-50%) scaleY(1) scaleX(1);
+    opacity: 0.85;
+  }
+  40% {
+    transform: translateX(-50%) scaleY(1.14) scaleX(0.92);
+    opacity: 1;
+  }
+  70% {
+    transform: translateX(-50%) scaleY(0.92) scaleX(1.06);
+    opacity: 0.78;
+  }
+}
+.limbo-asset-flame {
+  animation: limbo-asset-flame 0.18s ease-in-out infinite;
+  transform-origin: top center;
+}
+
+@keyframes limbo-flame-core {
+  0%,
+  100% {
+    transform: scaleY(1) scaleX(1);
+    opacity: 0.95;
+  }
+  50% {
+    transform: scaleY(1.28) scaleX(0.78);
+    opacity: 1;
+  }
+}
+.limbo-flame-core {
+  animation: limbo-flame-core 0.14s ease-in-out infinite;
+  transform-box: fill-box;
+}
+
+@keyframes limbo-trail {
+  0% {
+    opacity: 0.75;
+    transform: translateX(-50%) translateY(0) scaleY(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(-50%) translateY(18px) scaleY(1.4);
+  }
+}
+.limbo-trail {
+  animation: limbo-trail 0.4s ease-out infinite;
+}
+
+@keyframes limbo-spark {
+  0% {
+    transform: translate(-50%, 0) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, 22px) scale(0.3);
+    opacity: 0;
+  }
+}
+.limbo-spark {
+  animation: limbo-spark 0.42s ease-out infinite;
+}
+
+@keyframes limbo-explode {
+  0% {
+    transform: scale(0.35);
+    opacity: 0.15;
+  }
+  35% {
+    transform: scale(1.2);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0.88;
+  }
+}
+.limbo-explode {
+  animation: limbo-explode 0.38s ease-out;
+}
+
+@keyframes limbo-debris {
+  0% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(calc(-50% + var(--dx, 12px)), calc(-50% + var(--dy, -12px))) scale(0.4);
+    opacity: 0;
+  }
+}
+.limbo-debris {
+  animation: limbo-debris 0.55s ease-out forwards;
+}
+
+@keyframes limbo-burst-ring {
+  0% {
+    box-shadow: 0 0 0 0 rgba(255, 77, 79, 0.5);
+  }
+  100% {
+    box-shadow: 0 0 0 56px rgba(255, 77, 79, 0);
+  }
+}
+.limbo-burst {
+  animation: limbo-burst-ring 0.6s ease-out;
+}
+
+@keyframes limbo-win-rings {
+  0% {
+    box-shadow:
+      0 0 0 0 rgba(32, 223, 131, 0.45),
+      0 0 0 0 rgba(32, 223, 131, 0.25);
+  }
+  100% {
+    box-shadow:
+      0 0 0 40px rgba(32, 223, 131, 0),
+      0 0 0 72px rgba(32, 223, 131, 0);
+  }
+}
+.limbo-win-rings {
+  animation: limbo-win-rings 0.7s ease-out;
+}
+
+@keyframes limbo-orbit-pulse {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 0 rgba(32, 223, 131, 0));
+  }
+  50% {
+    filter: drop-shadow(0 0 10px rgba(32, 223, 131, 0.55));
+  }
+}
+.limbo-orbit-hot {
+  animation: limbo-orbit-pulse 0.7s ease-in-out infinite;
+}
+
+@keyframes limbo-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-3px);
+  }
+  40% {
+    transform: translateX(3px);
+  }
+  60% {
+    transform: translateX(-2px);
+  }
+  80% {
+    transform: translateX(2px);
+  }
+}
+.limbo-shake {
+  animation: limbo-shake 0.38s ease-out;
+}
+
+@keyframes limbo-settle-win {
+  0% {
+    transform: scale(0.985);
+  }
+  50% {
+    transform: scale(1.012);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.limbo-settle-win {
+  animation: limbo-settle-win 0.45s ease-out;
+}
+
+@keyframes limbo-ticker-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.015);
+  }
+}
+.limbo-ticker {
+  animation: limbo-ticker-pulse 0.28s ease-in-out infinite;
+}
+
+@keyframes limbo-rocket-boost {
+  0%,
+  100% {
+    filter: drop-shadow(0 10px 22px rgba(32, 223, 131, 0.35));
+  }
+  50% {
+    filter: drop-shadow(0 12px 28px rgba(32, 223, 131, 0.65));
+  }
+}
+.limbo-rocket-boost {
+  animation: limbo-rocket-boost 0.55s ease-in-out infinite;
+}
+
+/* Plinko board — peg hits + lively payout-card impacts. */
+
+@keyframes plinko-peg-hit {
+  0% {
+    filter: brightness(1.8);
+  }
+  100% {
+    filter: brightness(1);
+  }
+}
+.plinko-peg-hit {
+  animation: plinko-peg-hit 0.22s ease-out;
+}
+
+.plinko-card {
+  transform-origin: center bottom;
+}
+
+@keyframes plinko-card-slam {
+  0% {
+    transform: translateY(-10px) scale(0.88, 1.12);
+  }
+  22% {
+    transform: translateY(3px) scale(1.14, 0.86);
+  }
+  48% {
+    transform: translateY(-6px) scale(1.08, 1.06);
+  }
+  72% {
+    transform: translateY(1px) scale(1.02, 0.98);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}
+.plinko-card-slam {
+  animation: plinko-card-slam 0.55s cubic-bezier(0.18, 0.9, 0.22, 1);
+}
+
+@keyframes plinko-card-slam-big {
+  0% {
+    transform: translateY(-14px) scale(0.82, 1.18);
+  }
+  18% {
+    transform: translateY(4px) scale(1.22, 0.8);
+  }
+  40% {
+    transform: translateY(-9px) scale(1.14, 1.1);
+  }
+  62% {
+    transform: translateY(2px) scale(1.06, 0.96);
+  }
+  100% {
+    transform: translateY(0) scale(1.04);
+  }
+}
+.plinko-card-slam-big {
+  animation: plinko-card-slam-big 0.72s cubic-bezier(0.16, 0.92, 0.2, 1);
+}
+
+@keyframes plinko-card-nudge {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  35% {
+    transform: translateY(-2px) scale(1.03);
+  }
+}
+.plinko-card-nudge {
+  animation: plinko-card-nudge 0.35s ease-out;
+}
+
+@keyframes plinko-card-sheen {
+  0% {
+    transform: translateX(-130%) skewX(-18deg);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: translateX(140%) skewX(-18deg);
+    opacity: 0;
+  }
+}
+.plinko-card-sheen {
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.65), transparent);
+  animation: plinko-card-sheen 0.55s ease-out;
+}
+
+@keyframes plinko-card-ring {
+  0% {
+    box-shadow: 0 0 0 0 rgba(255, 230, 150, 0.7);
+    opacity: 1;
+  }
+  100% {
+    box-shadow: 0 0 0 14px rgba(255, 230, 150, 0);
+    opacity: 0;
+  }
+}
+.plinko-card-ring {
+  animation: plinko-card-ring 0.6s ease-out;
+}
+
+@keyframes plinko-card-spark {
+  0% {
+    transform: translate(-50%, -50%) scale(0.35);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1.15);
+    opacity: 0;
+  }
+}
+.plinko-card-spark {
+  animation: plinko-card-spark 0.55s ease-out forwards;
+}
+
+@keyframes plinko-card-float {
+  0% {
+    transform: translate(-50%, 0) scale(0.7);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -28px) scale(1.15);
+    opacity: 0;
+  }
+}
+.plinko-card-float {
+  animation: plinko-card-float 0.75s cubic-bezier(0.2, 0.85, 0.2, 1) forwards;
+}
+
+@keyframes plinko-card-label-pop {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.22);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.plinko-card-label-pop {
+  animation: plinko-card-label-pop 0.4s ease-out;
+}
+
 /* Respect users who have asked the OS to tone motion down. */
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -318,6 +755,97 @@ body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+@font-face {
+  font-family: 'Averta Std';
+  src: url('/fonts/avertastd-regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Averta Std';
+  src: url('/fonts/avertastd-semibold.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Averta Std';
+  src: url('/fonts/avertastd-extrabold.woff2') format('woff2');
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Bonanza shell — navy canvas + cyan brand for every page under AppShell. */
+.bz-app {
+  background: #0e172a;
+  color: #fff;
+  font-family: 'Averta Std', var(--font-sans);
+
+  --color-canvas: #0e172a;
+  --color-surface: #283548;
+  --color-panel: #0c2442;
+  --color-elevated: #1e293b;
+  --color-line: #334155;
+  --color-line-soft: #1e3a5f;
+  --color-muted: #98a7b5;
+  --color-faint: #64748b;
+  --color-ink: #ffffff;
+  --color-brand: #00bae6;
+  --color-brand-dim: #0090b4;
+}
+.bz-play {
+  background-image: linear-gradient(180deg, rgba(0, 99, 122, 0) -4.88%, #00bae6 99.99%);
+  box-shadow: inset 0 1px 2px 0 #7ce6ff;
+}
+.bz-signup {
+  background-image: linear-gradient(3deg, #005063 2.44%, #58af10 98.26%);
+  box-shadow: inset 0 1px 2px 0 #7ce6ff;
+}
+@media (min-width: 640px) {
+  .bz-signup {
+    background-image: linear-gradient(180deg, rgba(0, 99, 122, 0) -4.88%, #00bae6 99.99%);
+  }
+}
+.bz-text {
+  background-image: linear-gradient(90deg, #b5e916 22.99%, #43c111 73.57%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Originals inherit the same Bonanza tokens; keep the cyan play CTA glow. */
+.bz-game {
+  --color-panel: #0c2442;
+  --color-surface: #283548;
+  --color-elevated: #1e293b;
+  --color-line: #334155;
+  --color-line-soft: #1e3a5f;
+  --color-muted: #98a7b5;
+  --color-faint: #64748b;
+  --color-ink: #ffffff;
+  --color-brand: #00bae6;
+  --color-brand-dim: #0090b4;
+}
+
+/* Primary CTA — Bonenza cyan glass button (site-wide, not only .bz-game). */
+.bz-app button.bg-brand,
+.bz-game button.bg-brand {
+  background-image: linear-gradient(180deg, rgba(0, 99, 122, 0) -4.88%, #00bae6 99.99%);
+  box-shadow: inset 0 1px 2px 0 #7ce6ff;
+  color: #fff;
+}
+.bz-app button.bg-brand:hover,
+.bz-game button.bg-brand:hover {
+  filter: brightness(1.06);
+}
+.bz-app button.bg-brand:disabled,
+.bz-game button.bg-brand:disabled {
+  box-shadow: none;
+  filter: none;
 }
 
 button:not(:disabled), summary { cursor: pointer; }

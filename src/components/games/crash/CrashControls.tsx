@@ -624,29 +624,43 @@ export function CrashControls({
             : 'Riding this round'
 
   const primary: ReactNode = !user ? (
-    <Button size="xl" className="w-full" onClick={() => openAuth('login')}>
+    <Button size="xl" className="bz-play h-14 w-full text-base text-white" onClick={() => openAuth('login')}>
       Sign in to play
     </Button>
   ) : canCashout ? (
-    <Button size="xl" variant="gold" className="w-full" loading={busy} onClick={() => void onCashout()}>
-      Cash out {formatMultiplier(multiplier)}
+    <Button
+      size="xl"
+      variant="gold"
+      className="h-14 w-full text-base"
+      loading={busy}
+      onClick={() => void onCashout()}
+    >
+      Cash Out {formatMultiplier(multiplier)}
     </Button>
   ) : mode === 'auto' ? (
-    <Button size="xl" variant="gold" className="w-full" disabled>Cash Out</Button>
+    <Button size="xl" variant="gold" className="h-14 w-full text-base" disabled>
+      Cash Out
+    </Button>
   ) : queued ? (
-    <Button size="xl" className="w-full flex-col gap-0 bg-[#a9f476] text-black hover:bg-[#b9fa91]" onClick={() => onCancelQueue?.()}>
-      <span className="tabular text-sm font-bold">{fromMinor(parseMinor(queuedStake ?? stakeText) ?? 0n, config.code)} {config.code} Bet Queued</span>
+    <Button
+      size="xl"
+      className="bz-play h-14 w-full flex-col gap-0 text-white hover:opacity-90"
+      onClick={() => onCancelQueue?.()}
+    >
+      <span className="tabular text-sm font-bold">
+        {fromMinor(parseMinor(queuedStake ?? stakeText) ?? 0n, config.code)} {config.code} Bet Queued
+      </span>
       <span className="text-xs font-medium">Click to cancel</span>
     </Button>
   ) : (
     <Button
       size="xl"
-      className="w-full"
+      className="bz-play h-14 w-full text-base text-white"
       loading={busy}
       disabled={(!canPlace && !canQueue) || overBalance || stakeMinor === null}
       onClick={() => void handleManualBet()}
     >
-      {armed ? 'Press again to confirm' : manualLabel}
+      {armed ? 'Press again to confirm' : canPlace || canQueue ? 'Bet' : manualLabel}
     </Button>
   )
 
@@ -706,6 +720,14 @@ export function CrashControls({
             </div>
           </div>
           {overBalance && <p className="mt-1 text-xs text-danger">Not enough {config.code}</p>}
+          {showProfit && profitOnWin !== null && mode === 'manual' && (
+            <p className="mt-1 text-xs text-muted">
+              Profit on win{' '}
+              <span className="tabular font-semibold text-ink">
+                {profitOnWin} {config.code}
+              </span>
+            </p>
+          )}
           <div className="mt-1.5 grid grid-cols-4 gap-1.5">
             {AMOUNT_CHIPS.map((value, i) => (
               <Chip
@@ -715,7 +737,6 @@ export function CrashControls({
               />
             ))}
           </div>
-
         </div>
 
         {/* Auto cash out --------------------------------------------------- */}
@@ -777,8 +798,8 @@ export function CrashControls({
         action, then amount and auto cash out side by side. Nothing a player
         needs mid-round is more than a glance from the curve.
       */}
-      <div className="flex flex-col items-center gap-2 px-4 pt-7 pb-2">
-        <div className="w-full max-w-[400px]">{primary}</div>
+      <div className="flex flex-col items-center gap-2 px-4 pt-5 pb-3">
+        <div className="w-full max-w-[420px]">{primary}</div>
 
         {mode === 'auto' && canCashout && auto.running && (
           <Button
@@ -790,39 +811,110 @@ export function CrashControls({
             Stop autobet
           </Button>
         )}
-
-
       </div>
 
       {mode === 'manual' && amountControls}
 
       {/* Autobet ----------------------------------------------------------- */}
       {mode === 'auto' && (
-        <div className="flex flex-col gap-2 px-3 pb-3 pt-3">
-          <div className="grid gap-2 sm:grid-cols-2">
-            {[...BUILTIN_SCRIPTS, ...(hasCustomScript ? ['Custom' as const] : [])].map(script => (
-              <div key={script} className="flex h-10 min-w-0 items-center gap-2 rounded-lg bg-surface py-1 pl-4 pr-1">
-                <span className="flex-1 truncate text-sm text-muted">{script === 'Custom' ? customName : script}</span>
-                <button type="button" aria-label={'View ' + script + ' script'} onClick={() => setScriptEditor(scriptEditor === script ? null : script)} className="grid size-8 place-items-center rounded text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-brand"><Eye className="size-5" /></button>
-                <button type="button" disabled={(auto.pending && !auto.running) || ((auto.running || auto.pending) && runningScript !== script)} onClick={() => auto.running && runningScript === script ? stopAuto('Autobet stopped.') : startAuto(script)} className="h-8 min-w-12 rounded-md bg-elevated px-3 text-xs font-bold text-ink disabled:opacity-40 hover:brightness-110 focus-visible:outline-2 focus-visible:outline-brand">{runningScript === script && auto.running ? 'Stop' : runningScript === script && auto.pending ? 'Wait' : 'Run'}</button>
-              </div>
-            ))}
-            <button type="button" disabled={auto.running || auto.pending} onClick={() => { setHasCustomScript(true); setScriptEditor('Custom') }} className="h-10 rounded-lg bg-elevated text-sm font-bold text-ink hover:brightness-110 disabled:opacity-40">Add a script</button>
+        <div className="flex flex-col gap-3 px-3 pb-3 pt-1">
+          <div className="flex flex-wrap items-center gap-2">
+            {[...BUILTIN_SCRIPTS, ...(hasCustomScript ? (['Custom'] as const) : [])].map((script) => {
+              const active = runningScript === script && (auto.running || auto.pending)
+              return (
+                <div
+                  key={script}
+                  className="flex h-10 min-w-[9.5rem] flex-1 items-center gap-1 rounded-lg bg-surface py-1 pl-3 pr-1 sm:min-w-0 sm:flex-none sm:basis-[calc(33.333%-0.375rem)]"
+                >
+                  <span className="min-w-0 flex-1 truncate text-sm text-muted">
+                    {script === 'Custom' ? customName : script}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label={`View ${script} script`}
+                    onClick={() => setScriptEditor(scriptEditor === script ? null : script)}
+                    className="grid size-8 place-items-center rounded text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-brand"
+                  >
+                    <Eye className="size-4" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={
+                      (auto.pending && !auto.running) ||
+                      ((auto.running || auto.pending) && runningScript !== script)
+                    }
+                    onClick={() =>
+                      auto.running && runningScript === script
+                        ? stopAuto('Autobet stopped.')
+                        : startAuto(script)
+                    }
+                    className={cn(
+                      'h-8 min-w-12 rounded-md px-3 text-xs font-bold disabled:opacity-40 hover:brightness-110 focus-visible:outline-2 focus-visible:outline-brand',
+                      active ? 'bg-brand text-white' : 'bg-elevated text-ink',
+                    )}
+                  >
+                    {runningScript === script && auto.running
+                      ? 'Stop'
+                      : runningScript === script && auto.pending
+                        ? 'Wait'
+                        : 'Run'}
+                  </button>
+                </div>
+              )
+            })}
+            <button
+              type="button"
+              disabled={auto.running || auto.pending}
+              onClick={() => {
+                setHasCustomScript(true)
+                setScriptEditor('Custom')
+              }}
+              className="px-1 text-sm font-medium text-muted underline-offset-2 hover:text-ink hover:underline disabled:opacity-40"
+            >
+              Add a script
+            </button>
           </div>
-          <p className="flex items-start gap-1.5 pt-1 text-xs leading-relaxed text-muted"><HelpCircle className="mt-0.5 size-4 shrink-0" />Use of scripts is optional. You are responsible for the bets they place.<button type="button" onClick={() => setScriptEditor(scriptEditor ? null : 'Simple')} className="shrink-0 font-semibold text-brand">Help?</button></p>
-          {(auto.running || auto.pending || auto.completed > 0) && <p className="text-xs text-muted" role="status">{auto.running ? (auto.pending ? 'Auto Bet active' : 'Waiting for next round') : auto.pending ? 'Stopping after current bet' : 'Auto Bet stopped'} · {auto.currency}</p>}
-          {(auto.running || auto.pending || auto.completed > 0) && (
-            <div className="grid grid-cols-4 gap-2 rounded-lg border border-line bg-surface p-3 text-center">
-              <Stat label="Played" value={String(auto.completed)} />
-              <Stat label="Bets left" value={auto.limited ? String(auto.remaining) : '∞'} />
-              <Stat
-                label="Profit"
-                value={fromMinor(auto.profit, auto.currency)}
-                tone={auto.profit > 0n ? 'brand' : auto.profit < 0n ? 'danger' : 'ink'}
-              />
-              <Stat label="Next bet" value={fromMinor(auto.nextStake, auto.currency)} />
-            </div>
-          )}
+
+          <p className="flex items-start gap-1.5 text-xs leading-relaxed text-muted">
+            <HelpCircle className="mt-0.5 size-3.5 shrink-0" />
+            <span>
+              Use of scripts is optional. You are responsible for the bets they place.{' '}
+              <button
+                type="button"
+                onClick={() => setScriptEditor(scriptEditor ? null : 'Simple')}
+                className="font-semibold text-brand hover:underline"
+              >
+                Help?
+              </button>
+            </span>
+          </p>
+
+          <p className="text-xs text-muted" role="status">
+            {auto.running
+              ? auto.pending
+                ? 'Auto Bet active'
+                : 'Waiting for next round'
+              : auto.pending
+                ? 'Stopping after current bet'
+                : auto.completed > 0
+                  ? 'Auto Bet stopped'
+                  : 'Waiting for next round'}{' '}
+            · {auto.currency || config.code}
+          </p>
+
+          <div className="grid grid-cols-4 gap-2 rounded-lg border border-line bg-surface px-2 py-3 text-center sm:px-3">
+            <Stat label="Played" value={String(auto.completed)} />
+            <Stat label="Bets left" value={auto.limited ? String(auto.remaining) : '∞'} />
+            <Stat
+              label="Profit"
+              value={fromMinor(auto.profit, auto.currency || config.code)}
+              tone={auto.profit > 0n ? 'brand' : auto.profit < 0n ? 'danger' : 'ink'}
+            />
+            <Stat
+              label="Next bet"
+              value={fromMinor(auto.nextStake > 0n ? auto.nextStake : stakeMinor ?? 0n, auto.currency || config.code)}
+            />
+          </div>
 
           {/*
             Keep the win/loss rules paired, followed by the two session limits.
@@ -903,29 +995,33 @@ export function CrashControls({
         </div>
       )}
 
-      {/* Settings ---------------------------------------------------------- */}
-      {mode === 'manual' && <div className="border-t border-line-soft px-4 py-2.5">
-        <button
-          type="button"
-          aria-expanded={settingsOpen}
-          onClick={() => setSettingsOpen((open) => !open)}
-          className="ml-auto flex flex-1 items-center justify-center gap-2 rounded-lg border border-line bg-elevated px-3 py-3 text-xs font-medium text-muted transition-colors hover:text-ink"
-        >
-          <Settings2 className="size-3.5" />
-          Settings
-        </button>
-        {settingsOpen && (
-          <div className="animate-rise mt-2 grid gap-1 sm:grid-cols-2">
-            <Toggle
-              label="Confirm large bets"
-              checked={confirmLarge}
-              onChange={setConfirmLarge}
-              hint="Over a quarter of your balance"
-            />
-            <Toggle label="Show profit on win" checked={showProfit} onChange={setShowProfit} />
+      {/* Settings — BC.Game parks this bottom-right under the manual fields. */}
+      {mode === 'manual' && (
+        <div className="border-t border-line-soft px-4 py-2.5">
+          <div className="flex justify-end">
+            <button
+              type="button"
+              aria-expanded={settingsOpen}
+              onClick={() => setSettingsOpen((open) => !open)}
+              className="inline-flex items-center gap-1.5 rounded-md bg-elevated px-2.5 py-1.5 text-xs font-medium text-muted transition-colors hover:text-ink"
+            >
+              <Settings2 className="size-3.5" />
+              Settings
+            </button>
           </div>
-        )}
-      </div>}
+          {settingsOpen && (
+            <div className="animate-rise mt-2 grid gap-1 sm:grid-cols-2">
+              <Toggle
+                label="Confirm large bets"
+                checked={confirmLarge}
+                onChange={setConfirmLarge}
+                hint="Over a quarter of your balance"
+              />
+              <Toggle label="Show profit on win" checked={showProfit} onChange={setShowProfit} />
+            </div>
+          )}
+        </div>
+      )}
     </div>
   )
 }
@@ -981,8 +1077,8 @@ function Chip({ label, onClick }: { label: string; onClick: () => void }): React
       type="button"
       onClick={onClick}
       className={cn(
-        'flex h-8 items-center justify-center rounded-lg bg-elevated text-xs font-bold text-ink',
-        'transition-[filter] hover:brightness-110 active:brightness-95',
+        'flex h-8 items-center justify-center rounded-lg bg-elevated/55 text-xs font-bold text-muted',
+        'transition-colors hover:bg-elevated hover:text-ink active:brightness-95',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
       )}
     >

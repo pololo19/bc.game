@@ -484,13 +484,13 @@ export function CrashGame(): ReactElement {
                   aria-selected={active}
                   onClick={() => setTab(option.value)}
                   className={cn(
-                    'relative flex-1 py-4 text-sm transition-colors',
+                    'relative flex-1 py-3.5 text-sm transition-colors',
                     active ? 'font-semibold text-ink' : 'font-medium text-muted hover:text-ink',
                   )}
                 >
                   {option.label}
                   {active && (
-                    <span aria-hidden className="absolute inset-x-0 bottom-0 h-px bg-brand" />
+                    <span aria-hidden className="absolute inset-x-0 bottom-0 h-[2px] bg-brand" />
                   )}
                 </button>
               )

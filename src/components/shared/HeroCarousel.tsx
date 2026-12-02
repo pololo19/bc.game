@@ -26,7 +26,7 @@ const SLIDES: readonly Slide[] = [
     cta: 'Claim bankroll',
     href: '/casino',
     badgeClass: 'border-brand/30 bg-brand/10 text-brand',
-    ctaClass: 'bg-brand text-black hover:bg-brand/90',
+    ctaClass: 'bg-brand text-white hover:bg-brand/90',
   },
   {
     variant: 'fairness',

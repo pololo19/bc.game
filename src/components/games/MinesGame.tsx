@@ -1,9 +1,9 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Bomb, Gem } from 'lucide-react'
 import { BetControls } from '@/components/shared/BetControls'
 import { GameFrame } from './GameFrame'
+import { MinesBoard } from './MinesBoard'
 import { Button } from '@/components/ui/Button'
 import { minesMultiplier } from '@/lib/games/mines'
 import { useSession } from '@/store/session'
@@ -22,8 +22,6 @@ interface MinesView {
   payout: string
   mines: number[] | null
 }
-
-const TILES = Array.from({ length: 25 }, (_, i) => i)
 
 export function MinesGame() {
   const { currency, user, setBalance } = useSession()
@@ -95,53 +93,33 @@ export function MinesGame() {
 
   const revealed = game?.revealed ?? []
   const mines = game?.mines ?? []
+  const expose = game?.status !== 'active' && game !== null
 
   return (
     <GameFrame
+      stageClassName="bg-[radial-gradient(circle_at_50%_42%,#1e334d_0%,#121c2c_52%,#0a1018_100%)]"
       board={
-        <div className="w-full max-w-md">
-          <div className="grid grid-cols-5 gap-2">
-            {TILES.map((tile) => {
-              const isRevealed = revealed.includes(tile)
-              const isMine = mines.includes(tile)
-              const exposed = game?.status !== 'active' && game !== null
-              const showGem = isRevealed && !isMine
-              const showMine = isMine && (isRevealed || exposed)
-
-              return (
-                <button
-                  key={tile}
-                  onClick={() => reveal(tile)}
-                  disabled={!active || isRevealed || busy}
-                  aria-label={`Tile ${tile + 1}`}
-                  className={cn(
-                    'grid aspect-square place-items-center rounded-xl border transition-all duration-150',
-                    showMine
-                      ? 'border-danger/50 bg-danger/15'
-                      : showGem
-                        ? 'animate-pop border-brand/50 bg-brand/15'
-                        : exposed
-                          ? 'border-line-soft bg-surface/50 opacity-50'
-                          : 'border-line bg-elevated hover:border-brand/40 hover:bg-line active:scale-95',
-                    !active && !exposed && 'cursor-not-allowed opacity-60',
-                    pending === tile && 'animate-pulse',
-                  )}
-                >
-                  {showMine && <Bomb className="size-6 text-danger" />}
-                  {showGem && <Gem className="size-6 text-brand" />}
-                </button>
-              )
-            })}
-          </div>
+        <div className="flex w-full max-w-md flex-col items-center">
+          <MinesBoard
+            revealed={revealed}
+            mines={mines}
+            expose={expose}
+            active={!!active}
+            busy={busy}
+            pending={pending}
+            onReveal={reveal}
+          />
 
           {active && revealed.length > 0 && (
-            <div className="mt-4 flex items-center justify-center gap-6 text-sm">
+            <div className="mt-5 flex items-center justify-center gap-6 text-sm">
               <span className="text-muted">
-                Current <span className="tabular font-semibold text-brand">{game.multiplier.toFixed(2)}×</span>
+                Current{' '}
+                <span className="tabular font-semibold text-brand">{game.multiplier.toFixed(2)}×</span>
               </span>
               {game.nextMultiplier && (
                 <span className="text-muted">
-                  Next <span className="tabular font-semibold text-ink">{game.nextMultiplier.toFixed(2)}×</span>
+                  Next{' '}
+                  <span className="tabular font-semibold text-ink">{game.nextMultiplier.toFixed(2)}×</span>
                 </span>
               )}
             </div>
@@ -194,6 +172,7 @@ export function MinesGame() {
             {[1, 3, 5, 10].map((n) => (
               <button
                 key={n}
+                type="button"
                 onClick={() => setMineCount(n)}
                 disabled={active}
                 className={cn(

@@ -20,24 +20,20 @@ const inter = Inter({
   display: 'swap',
 })
 
-/**
- * Runs before first paint so a light-mode reload never flashes the dark palette.
- * Kept deliberately tiny and total: any failure (blocked storage, junk value)
- * lands on 'dark', which is what :root already renders as.
- */
-const NO_FLASH_THEME = `try{var d=document.documentElement;d.dataset.theme=localStorage.getItem('bc:theme')==='light'?'light':'dark'}catch(e){document.documentElement.dataset.theme='dark'}`
+/** The shell is the Bonanza dark palette. There is no light-mode switch. */
+const NO_FLASH_THEME = `document.documentElement.dataset.theme='dark'`
 
 export const metadata: Metadata = {
   title: {
-    default: 'Lucky — Crypto Casino',
-    template: '%s · Lucky',
+    default: 'BC.GAME',
+    template: '%s · BC.GAME',
   },
   description:
     'Provably fair crypto casino originals: Dice, Limbo, Mines, Plinko, Wheel and multiplayer Crash.',
 }
 
 export const viewport: Viewport = {
-  themeColor: '#232626',
+  themeColor: '#0E172A',
   width: 'device-width',
   initialScale: 1,
 }

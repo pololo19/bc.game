@@ -2,210 +2,314 @@
 
 import { useRef, useState } from 'react'
 import Link from 'next/link'
-import { ChevronDown, Gift, LogOut, MessageSquare, Menu, User } from 'lucide-react'
-import { Button } from '@/components/ui/Button'
+import {
+  ArrowUpFromLine,
+  ChevronDown,
+  Clock3,
+  Crown,
+  Gift,
+  LogOut,
+  Menu,
+  MessageSquare,
+  Receipt,
+  Search,
+  Settings,
+  UserRound,
+  Wallet,
+  X,
+} from 'lucide-react'
 import { CoinIcon } from '@/components/art/Icons'
+import { GameArt } from '@/components/art/GameArt'
+import { avatarFor } from '@/lib/avatar'
 import { CURRENCIES, fromMinor, toMinor } from '@/lib/currencies'
+import { GAMES } from '@/lib/games'
 import { useSession } from '@/store/session'
 import { cn } from '@/lib/utils'
-
 interface Props {
   onMenu: () => void
   onToggleChat: () => void
   chatOpen: boolean
 }
 
-/**
- * Every control in the header is the SAME tile: one size, one ground, no border.
- * That is what makes the reference's bar read as a row of chips with a single
- * bright action in it — the green Deposit button is the only thing carrying
- * colour, so it is the only thing the eye is pulled to.
- */
-const TILE =
-  'grid size-9 shrink-0 place-items-center rounded-lg bg-elevated text-muted transition-colors ' +
-  'hover:text-ink hover:brightness-110 ' +
-  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:size-10'
-
-/** The chat toggle, which the header carries signed in or out. */
-function ChatTile({ open, onToggle }: { open: boolean; onToggle: () => void }) {
-  return (
-    <button
-      onClick={onToggle}
-      aria-label="Toggle chat"
-      aria-pressed={open}
-      className={cn(TILE, 'hidden md:grid', open && 'text-brand')}
-    >
-      <MessageSquare className="size-[18px]" aria-hidden />
-    </button>
-  )
-}
-
 export function TopBar({ onMenu, onToggleChat, chatOpen }: Props) {
-  const { user, balances, currency, setCurrency, openAuth, logout, loading } = useSession()
+  const { user, balances, currency, setCurrency, openAuth, openProfile, logout, loading } = useSession()
   const [pickerOpen, setPickerOpen] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [query, setQuery] = useState('')
   const balanceButton = useRef<HTMLButtonElement>(null)
   const displayBalance = (code: string) => fromMinor(toMinor(balances[code] ?? '0'), code)
-  const [menuOpen, setMenuOpen] = useState(false)
+  const games = GAMES.filter((game) => game.name.toLowerCase().includes(query.trim().toLowerCase()))
 
   return (
-    // Match the game container width and padding so account actions align with its right edge.
-    <header className="sticky top-0 z-20 border-b border-line-soft bg-surface/95 backdrop-blur">
-      <div className="mx-auto flex h-header w-full max-w-7xl items-center justify-end gap-2 px-4 sm:px-6">
-        <button
-          onClick={onMenu}
-          aria-label="Open menu"
-          className={cn(TILE, 'lg:hidden')}
-        >
-          <Menu className="size-5" aria-hidden />
-        </button>
+    <header className="sticky top-0 z-20 border-b border-[#0C2442] bg-[#0E172A] shadow-[0_9px_17px_rgba(0,0,0,0.25)]">
+      <div className="mx-auto flex h-header w-full max-w-[1430px] items-center justify-between gap-3 px-3 sm:px-10">
+        <div className="flex items-center gap-2 lg:hidden">
+          <button
+            type="button"
+            onClick={onMenu}
+            aria-label="Open menu"
+            className="grid size-10 place-items-center rounded-md text-[#98A7B5] hover:bg-[#283548] hover:text-white"
+          >
+            <Menu className="size-5" />
+          </button>
+          <Link href="/" className="flex items-center">
+            <img src="/img/logo-mobile.png" alt="Home" className="h-10 w-auto max-w-[26px] object-contain" />
+          </Link>
+        </div>
 
-        <Link href="/" className="mr-auto text-lg font-black tracking-tight md:hidden">LUCK<span className="text-brand">Y</span></Link>
-
-        {loading ? (
-          <div className="h-9 w-40 animate-pulse rounded-lg bg-elevated sm:h-10" />
-        ) : user ? (
-          <>
-            {/*
-              THE WALLET PILL. Balance and the deposit action share ONE tile the
-              way the reference has them: the picker is the dark half, Deposit the
-              bright half, and the `p-1` inset is what makes the green read as a
-              button sitting inside the pill rather than welded to its edge.
-            */}
-            <div className="relative w-56 max-w-[calc(100vw-7rem)] shrink-0" onKeyDown={(event) => {
-              if (event.key === 'Escape' && pickerOpen) {
+        <div className="ml-auto flex items-center gap-2">
+          <div className="relative hidden sm:block">
+            <button
+              type="button"
+              aria-label="Search games"
+              aria-expanded={searchOpen}
+              onClick={() => {
+                setSearchOpen((v) => !v)
                 setPickerOpen(false)
-                balanceButton.current?.focus()
-              }
-            }}>
-              <div className="flex h-9 items-center gap-1 rounded-lg bg-elevated p-1 sm:h-10">
-                <button
-                  ref={balanceButton}
-                  type="button"
-                  aria-controls="header-currency-picker"
-                  onClick={() => { setPickerOpen((v) => !v); setMenuOpen(false) }}
-                  aria-expanded={pickerOpen}
-                  aria-label={`Balance ${balances[currency] ?? '0'} ${currency}. Change currency`}
-                  className="flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-md px-2 text-sm transition-colors hover:brightness-110 focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-brand"
-                >
-                  <CoinIcon code={currency} className="size-4" />
-                  <span className="tabular min-w-0 flex-1 truncate text-left font-semibold text-ink">{displayBalance(currency)}</span>
-                  <ChevronDown
-                    className={cn(
-                      'size-3.5 text-faint transition-transform',
-                      pickerOpen && 'rotate-180',
+                setMenuOpen(false)
+              }}
+              className="grid size-10 place-items-center rounded-xl text-[#98A7B5] hover:bg-[#283548] hover:text-white"
+            >
+              <Search className="size-5" />
+            </button>
+            {searchOpen && (
+              <>
+                <div className="fixed inset-0 z-10" onClick={() => setSearchOpen(false)} aria-hidden />
+                <div className="absolute right-0 z-20 mt-2 w-[min(92vw,24rem)] rounded-xl border border-white/10 bg-[#1D293B] p-3 shadow-2xl">
+                  <label className="flex items-center gap-2 rounded-lg bg-[#283548] px-3">
+                    <Search className="size-4 text-[#98A7B5]" />
+                    <input
+                      autoFocus
+                      value={query}
+                      onChange={(event) => setQuery(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Escape') setSearchOpen(false)
+                      }}
+                      placeholder="Search games"
+                      aria-label="Search games"
+                      className="h-10 w-full bg-transparent text-sm text-white outline-none placeholder:text-[#939699]"
+                    />
+                    {query && (
+                      <button type="button" aria-label="Clear search" onClick={() => setQuery('')}>
+                        <X className="size-4 text-[#98A7B5]" />
+                      </button>
                     )}
-                    aria-hidden
-                  />
-                </button>
-                <Link
-                  href="/wallet"
-                  className="grid h-full place-items-center rounded-md bg-brand px-3 text-sm font-bold text-black transition-colors hover:bg-brand/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-                >
-                  Deposit
-                </Link>
-              </div>
-
-              {pickerOpen && (
-                <>
-                  <div
-                    className="fixed inset-0 z-10"
-                    onClick={() => setPickerOpen(false)}
-                    aria-hidden
-                  />
-                  <ul id="header-currency-picker" aria-label="Select balance currency" className="panel animate-rise absolute inset-x-0 z-20 mt-2 w-full overflow-hidden p-1 shadow-xl">
-                    {CURRENCIES.map((c) => (
-                      <li key={c.code}>
-                        <button
-                          type="button"
-                          aria-pressed={c.code === currency}
-                          onClick={() => {
-                            setCurrency(c.code)
-                            setPickerOpen(false)
-                            balanceButton.current?.focus()
-                          }}
-                          className={cn(
-                            'flex h-9 w-full items-center justify-between gap-3 rounded-md px-3 text-sm transition-colors hover:bg-elevated focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand',
-                            c.code === currency && 'bg-elevated',
-                          )}
+                  </label>
+                  <ul className="mt-2 max-h-80 overflow-auto">
+                    {games.map((game) => (
+                      <li key={game.slug}>
+                        <Link
+                          href={`/game/${game.slug}`}
+                          onClick={() => setSearchOpen(false)}
+                          className="flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-[#283548]"
                         >
-                          <span className="flex items-center gap-2">
-                            <CoinIcon code={c.code} className="size-4" />
-                            <span className="text-muted">{c.code}</span>
+                          <span className="size-12 shrink-0 overflow-hidden rounded-lg bg-[#0C2442]">
+                            <GameArt slug={game.slug} />
                           </span>
-                          <span className="tabular text-xs font-semibold text-ink">{displayBalance(c.code)}</span>
-                        </button>
+                          <span className="min-w-0">
+                            <span className="block truncate text-sm font-semibold text-white">{game.name}</span>
+                            <span className="block truncate text-xs text-[#98A7B5]">{game.tagline}</span>
+                          </span>
+                        </Link>
                       </li>
                     ))}
+                    {games.length === 0 && (
+                      <li className="px-2 py-6 text-center text-sm text-[#98A7B5]">No matching games</li>
+                    )}
                   </ul>
-                </>
-              )}
-            </div>
-
-            {/* Rewards. The reference's gift tile, pointed at the page that
-                actually pays one — rakeback and the tier ladder. */}
-            <Link href="/vip" aria-label="Rewards and rakeback" className={TILE}>
-              <Gift className="size-[18px]" aria-hidden />
-            </Link>
-
-            <ChatTile open={chatOpen} onToggle={onToggleChat} />
-
-            <div className="relative">
-              {/*
-                A circle, not a square: the account is a person, and the reference
-                breaks the row of tiles at exactly this point for the same reason.
-                The ring is the VIP tier's own colour — real data, not decoration.
-              */}
-              <button
-                onClick={() => setMenuOpen((v) => !v)}
-                aria-label="Account menu"
-                aria-expanded={menuOpen}
-                className="grid size-9 shrink-0 place-items-center rounded-full bg-elevated text-sm font-bold text-ink uppercase transition-colors hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:size-10"
-                style={{ boxShadow: `inset 0 0 0 2px ${user.vip.tier.color}` }}
-              >
-                {user.username.slice(0, 2)}
-              </button>
-              {menuOpen && (
-                <>
-                  <div className="fixed inset-0 z-10" onClick={() => setMenuOpen(false)} aria-hidden />
-                  <div className="panel animate-rise absolute right-0 z-20 mt-2 w-52 p-1">
-                    <div className="border-b border-line-soft px-3 py-2.5">
-                      <p className="truncate text-sm font-semibold">{user.username}</p>
-                      <p className="text-xs" style={{ color: user.vip.tier.color }}>
-                        {user.vip.tier.name} · {(user.vip.tier.rakeback * 100).toFixed(0)}% rakeback
-                      </p>
-                    </div>
-                    <Link
-                      href="/bets"
-                      onClick={() => setMenuOpen(false)}
-                      className="flex items-center gap-2 rounded-md px-3 py-2 text-sm text-muted hover:bg-elevated hover:text-ink"
-                    >
-                      <User className="size-4" /> My Bets
-                    </Link>
-                    <button
-                      onClick={() => {
-                        setMenuOpen(false)
-                        void logout()
-                      }}
-                      className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm text-muted hover:bg-elevated hover:text-ink"
-                    >
-                      <LogOut className="size-4" /> Sign out
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
-          </>
-        ) : (
-          <div className="flex items-center gap-2">
-            <Button variant="ghost" size="md" onClick={() => openAuth('login')}>
-              Sign in
-            </Button>
-            <Button size="md" onClick={() => openAuth('register')}>
-              Register
-            </Button>
-            <ChatTile open={chatOpen} onToggle={onToggleChat} />
+                </div>
+              </>
+            )}
           </div>
-        )}
+
+          {loading ? (
+            <div className="h-10 w-36 animate-pulse rounded-xl bg-[#283548]" />
+          ) : user ? (
+            <>
+              <div
+                className="relative w-56 max-w-[calc(100vw-8rem)] shrink-0"
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape' && pickerOpen) {
+                    setPickerOpen(false)
+                    balanceButton.current?.focus()
+                  }
+                }}
+              >
+                <div className="flex h-10 items-center gap-1 rounded-xl bg-[#283548] p-1">
+                  <button
+                    ref={balanceButton}
+                    type="button"
+                    aria-expanded={pickerOpen}
+                    aria-label={`Balance ${balances[currency] ?? '0'} ${currency}. Change currency`}
+                    onClick={() => {
+                      setPickerOpen((v) => !v)
+                      setMenuOpen(false)
+                      setSearchOpen(false)
+                    }}
+                    className="flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-lg px-2 text-sm hover:bg-white/5"
+                  >
+                    <CoinIcon code={currency} className="size-4" />
+                    <span className="tabular min-w-0 flex-1 truncate text-left font-semibold text-white">
+                      {displayBalance(currency)}
+                    </span>
+                    <ChevronDown className={cn('size-3.5 text-[#98A7B5]', pickerOpen && 'rotate-180')} />
+                  </button>
+                  <Link href="/wallet" className="bz-play grid h-full place-items-center rounded-lg px-3 text-sm font-semibold text-white">
+                    Deposit
+                  </Link>
+                </div>
+                {pickerOpen && (
+                  <>
+                    <div className="fixed inset-0 z-10" onClick={() => setPickerOpen(false)} aria-hidden />
+                    <ul className="absolute inset-x-0 z-20 mt-2 overflow-hidden rounded-xl border border-white/10 bg-[#1D293B] p-1 shadow-xl">
+                      {CURRENCIES.map((c) => (
+                        <li key={c.code}>
+                          <button
+                            type="button"
+                            aria-pressed={c.code === currency}
+                            onClick={() => {
+                              setCurrency(c.code)
+                              setPickerOpen(false)
+                              balanceButton.current?.focus()
+                            }}
+                            className={cn(
+                              'flex h-9 w-full items-center justify-between gap-3 rounded-lg px-3 text-sm hover:bg-[#283548]',
+                              c.code === currency && 'bg-[#283548]',
+                            )}
+                          >
+                            <span className="flex items-center gap-2 text-[#98A7B5]">
+                              <CoinIcon code={c.code} className="size-4" />
+                              {c.code}
+                            </span>
+                            <span className="tabular text-xs font-semibold text-white">{displayBalance(c.code)}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </div>
+
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen((v) => !v)
+                    setPickerOpen(false)
+                  }}
+                  aria-label="Account menu"
+                  aria-expanded={menuOpen}
+                  className="relative size-10 overflow-hidden rounded-full bg-[#283548]"
+                  style={{ boxShadow: `inset 0 0 0 2px ${user.vip.tier.color}` }}
+                >
+                  <img
+                    src={avatarFor(user.username, user.avatar)}
+                    alt=""
+                    className="size-full object-cover"
+                  />
+                </button>
+                {menuOpen && (
+                  <>
+                    <div className="fixed inset-0 z-10" onClick={() => setMenuOpen(false)} aria-hidden />
+                    <div className="absolute right-0 z-20 mt-2 w-56 overflow-hidden rounded-xl border border-white/10 bg-[#1a232e] py-1 shadow-[0_12px_32px_rgba(0,0,0,0.45)]">
+                      <div className="border-b border-white/10 px-3.5 py-3">
+                        <p className="truncate text-sm font-semibold text-white">{user.username}</p>
+                        <p className="text-xs" style={{ color: user.vip.tier.color }}>
+                          {user.vip.tier.name}
+                        </p>
+                      </div>
+                      <div className="py-1">
+                        {(
+                          [
+                            { href: '/wallet', label: 'Wallet', Icon: Wallet },
+                            { href: '/wallet/withdraw', label: 'Withdraw', Icon: ArrowUpFromLine },
+                            { href: '/wallet#transactions', label: 'Transactions', Icon: Receipt },
+                            { href: '/bets', label: 'Bet History', Icon: Clock3 },
+                            { href: '/vip', label: 'VIP Club', Icon: Crown },
+                            { href: '/referral', label: 'Referral', Icon: Gift },
+                          ] as const
+                        ).map(({ href, label, Icon }) => (
+                          <Link
+                            key={href}
+                            href={href}
+                            onClick={() => setMenuOpen(false)}
+                            className="flex items-center gap-2.5 px-3.5 py-2.5 text-sm text-[#98A7B5] transition-colors hover:bg-[#283548] hover:text-white"
+                          >
+                            <Icon className="size-4 shrink-0 opacity-80" aria-hidden />
+                            {label}
+                          </Link>
+                        ))}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMenuOpen(false)
+                            openProfile()
+                          }}
+                          className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-sm text-[#98A7B5] transition-colors hover:bg-[#283548] hover:text-white"
+                        >
+                          <UserRound className="size-4 shrink-0 opacity-80" aria-hidden />
+                          My Profile
+                        </button>
+                        <Link
+                          href="/fairness"
+                          onClick={() => setMenuOpen(false)}
+                          className="flex items-center gap-2.5 px-3.5 py-2.5 text-sm text-[#98A7B5] transition-colors hover:bg-[#283548] hover:text-white"
+                        >
+                          <Settings className="size-4 shrink-0 opacity-80" aria-hidden />
+                          Global Settings
+                        </Link>
+                      </div>
+                      <div className="border-t border-white/10 py-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMenuOpen(false)
+                            void logout()
+                          }}
+                          className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-sm text-[#98A7B5] transition-colors hover:bg-[#283548] hover:text-white"
+                        >
+                          <LogOut className="size-4 shrink-0 opacity-80" aria-hidden />
+                          Log Out
+                        </button>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+            </>
+          ) : (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => openAuth('login')}
+                className="hidden rounded-xl px-4 py-2 text-sm font-medium text-[#98A7B5] hover:bg-[#283548] hover:text-white sm:block"
+              >
+                Sign in
+              </button>
+              <button
+                type="button"
+                onClick={() => openAuth('register')}
+                className="bz-signup rounded-xl px-5 py-2 text-sm font-medium text-white hover:opacity-90"
+              >
+                Sign up
+              </button>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={onToggleChat}
+            aria-label="Toggle chat"
+            aria-pressed={chatOpen}
+            className={cn(
+              'hidden size-10 place-items-center rounded-xl text-[#98A7B5] hover:bg-[#283548] hover:text-white md:grid',
+              chatOpen && 'text-[#00BAE6]',
+            )}
+          >
+            <MessageSquare className="size-5" />
+          </button>
+        </div>
       </div>
     </header>
   )

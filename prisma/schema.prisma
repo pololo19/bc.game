@@ -20,8 +20,14 @@ model User {
   role         String   @default("user") // user | admin
   wagered      BigInt   @default(0) // lifetime wagered, normalised to USD minor units
   rakebackPaid BigInt   @default(0)
+  /// Shareable invite code (unique). Generated on signup / first referral view.
+  referralCode String?  @unique
+  referredById String?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+
+  referredBy User?  @relation("UserReferrals", fields: [referredById], references: [id], onDelete: SetNull)
+  referrals  User[] @relation("UserReferrals")
 
   balances     Balance[]
   seeds        Seed[]
@@ -34,8 +40,44 @@ model User {
   sportBets      SportBet[]
   lotteryTickets LotteryTicket[]
   predictionBets PredictionBet[]
+  referralRewardsAsReferrer ReferralReward[] @relation("ReferralReferrer")
+  referralRewardsAsReferee  ReferralReward[] @relation("ReferralReferee")
+  dailySpins                DailySpin[]
 
   @@index([wagered])
+  @@index([referredById])
+}
+
+/// One free lucky-spin claim per UTC calendar day.
+model DailySpin {
+  id         String   @id @default(cuid())
+  userId     String
+  dayKey     String // YYYY-MM-DD (UTC)
+  prizeIndex Int
+  currency   String
+  amount     BigInt
+  createdAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, dayKey])
+  @@index([userId, createdAt])
+}
+
+/// One signup-bonus payout pair per invited friend.
+model ReferralReward {
+  id            String   @id @default(cuid())
+  referrerId    String
+  refereeId     String   @unique
+  currency      String
+  referrerBonus BigInt
+  refereeBonus  BigInt
+  createdAt     DateTime @default(now())
+
+  referrer User @relation("ReferralReferrer", fields: [referrerId], references: [id], onDelete: Cascade)
+  referee  User @relation("ReferralReferee", fields: [refereeId], references: [id], onDelete: Cascade)
+
+  @@index([referrerId, createdAt])
 }
 
 model Balance {

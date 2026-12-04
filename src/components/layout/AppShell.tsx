@@ -16,13 +16,18 @@ import { Toaster } from '@/components/ui/Toaster'
 import { captureReferralFromUrl } from '@/lib/referral-client'
 import { restoreCurrency, useSession } from '@/store/session'
 
+const STARTUP_TIMEOUT_MS = 4_000
+
 export function AppShell({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [chatOpen, setChatOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
+  const [startupTimedOut, setStartupTimedOut] = useState(false)
+  const loading = useSession((s) => s.loading)
   const refresh = useSession((s) => s.refresh)
   const pathname = usePathname()
   const showFooter = !pathname.startsWith('/game/')
+  const showSplash = loading && !startupTimedOut
 
   useEffect(() => {
     restoreCurrency()
@@ -35,6 +40,12 @@ export function AppShell({ children }: { children: ReactNode }) {
       /* storage blocked */
     }
   }, [refresh])
+
+  useEffect(() => {
+    if (!showSplash) return
+    const timeout = window.setTimeout(() => setStartupTimedOut(true), STARTUP_TIMEOUT_MS)
+    return () => window.clearTimeout(timeout)
+  }, [showSplash])
 
   function toggleChat() {
     setChatOpen((v) => {
@@ -59,36 +70,52 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="bz-app flex min-h-dvh">
-      <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-brand focus:p-3 focus:text-white">Skip to content</a>
-      <Sidebar
-        open={menuOpen}
-        onClose={() => setMenuOpen(false)}
-        collapsed={collapsed}
-        onToggleCollapse={toggleCollapsed}
-      />
-
-      <div className="flex min-w-0 flex-1 flex-col">
-        <TopBar
-          onMenu={() => setMenuOpen(true)}
-          onToggleChat={toggleChat}
-          chatOpen={chatOpen}
+    <>
+      {showSplash && (
+        <>
+          <noscript><style>{'.bonenza-startup { display: none } .bonenza-starting { visibility: visible }'}</style></noscript>
+          <div role="status" className="bonenza-startup fixed inset-0 z-[100] grid place-items-center bg-canvas">
+            <div className="flex flex-col items-center gap-7">
+              <img src="/img/auth/logo.png" alt="" width={294} height={351} fetchPriority="high" className="h-auto w-36 sm:w-44" />
+              <span className="sr-only">Loading Bonenza</span>
+              <span aria-hidden="true" className="h-1 w-24 overflow-hidden rounded-full bg-brand/20">
+                <span className="block h-full w-1/2 rounded-full bg-brand motion-safe:animate-[bonenza-loading_1s_ease-in-out_infinite_alternate]" />
+              </span>
+            </div>
+          </div>
+        </>
+      )}
+      <div className={`bz-app flex min-h-dvh ${showSplash ? 'bonenza-starting invisible' : ''}`}>
+        <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-brand focus:p-3 focus:text-white">Skip to content</a>
+        <Sidebar
+          open={menuOpen}
+          onClose={() => setMenuOpen(false)}
+          collapsed={collapsed}
+          onToggleCollapse={toggleCollapsed}
         />
-        <main id="main-content" className="min-w-0 flex-1 pb-20 lg:pb-0">
-          {children}
-          {showFooter && <Footer />}
-        </main>
+
+        <div className="flex min-w-0 flex-1 flex-col">
+          <TopBar
+            onMenu={() => setMenuOpen(true)}
+            onToggleChat={toggleChat}
+            chatOpen={chatOpen}
+          />
+          <main id="main-content" className="min-w-0 flex-1 pb-20 lg:pb-0">
+            {children}
+            {showFooter && <Footer />}
+          </main>
+        </div>
+
+        <ChatPanel open={chatOpen} onClose={toggleChat} />
+
+        <MobileNav onMenu={() => setMenuOpen(true)} onChat={toggleChat} chatOpen={chatOpen} />
+        <AuthModal />
+        <DepositModal />
+        <WithdrawModal />
+        <ProfileModal />
+        <SpinModal />
+        <Toaster />
       </div>
-
-      <ChatPanel open={chatOpen} onClose={toggleChat} />
-
-      <MobileNav onMenu={() => setMenuOpen(true)} onChat={toggleChat} chatOpen={chatOpen} />
-      <AuthModal />
-      <DepositModal />
-      <WithdrawModal />
-      <ProfileModal />
-      <SpinModal />
-      <Toaster />
-    </div>
+    </>
   )
 }

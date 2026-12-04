@@ -11,7 +11,6 @@ import {
 import { useDraggable } from './useDraggable'
 import { ChevronLeft, ChevronRight, Copy, Grip, GripHorizontal, History, X } from 'lucide-react'
 import { Tabs } from '@/components/ui/Tabs'
-import { toast } from '@/store/toast'
 import { cn, formatMultiplier } from '@/lib/utils'
 import {
   CrashTrend,
@@ -416,16 +415,21 @@ function HistoryTable({ rounds }: { rounds: CrashRound[] }): ReactElement {
 }
 
 function HistoryRow({ round, zebra }: { round: CrashRound; zebra: boolean }): ReactElement {
+  const [copyStatus, setCopyStatus] = useState('')
   const tier = tierOf(round.crashPoint)
   const hash = round.hash
   const cell = rowCell(zebra)
 
   // Event handler, not render: the clipboard API is never touched while React
   // is building the tree.
-  function copyHash(): void {
+  async function copyHash() {
     if (!hash) return
-    void navigator.clipboard?.writeText(hash)
-    toast.success(`Round #${round.roundIndex} hash copied`)
+    try {
+      await navigator.clipboard.writeText(hash)
+      setCopyStatus('Copied')
+    } catch {
+      setCopyStatus('Copy failed')
+    }
   }
 
   return (
@@ -459,6 +463,7 @@ function HistoryRow({ round, zebra }: { round: CrashRound; zebra: boolean }): Re
             >
               <Copy className="size-3" aria-hidden />
             </button>
+            {copyStatus && <span role="status" className="text-[11px] text-muted">{copyStatus}</span>}
           </span>
         ) : (
           <span className="block text-right text-[11px] text-faint">Not published yet</span>

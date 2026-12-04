@@ -523,10 +523,12 @@ class CrashEngine {
     currency: string
     wager: bigint
     pick: TrenballPick
+    roundId?: string
   }) {
     await this.ensureRunning()
     const state = this.state
     if (!state) throw new CrashError('Round not ready')
+    if (params.roundId && params.roundId !== state.roundId) throw new CrashError('The requested round has ended')
     if (state.phase !== 'betting' || Date.now() >= state.phaseEndsAt) throw new CrashError('Betting is closed for this round')
     if (!isTrenballPick(params.pick)) throw new CrashError(`Pick must be one of ${TRENBALL_PICKS.join(', ')}`)
     if (!isCurrency(params.currency)) throw new CrashError(`Unsupported currency: ${params.currency}`)

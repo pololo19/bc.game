@@ -52,7 +52,7 @@ interface Props {
    */
   queuedPicks: TrenballBetRequest[]
   onCancelQueue: (pick: TrenballPick) => void
-  busy: boolean
+  submittingPicks: TrenballPick[]
   onBet: (req: TrenballBetRequest) => Promise<boolean>
 }
 
@@ -134,7 +134,7 @@ export function TrenballPanel({
   myPicks,
   queuedPicks,
   onCancelQueue,
-  busy,
+  submittingPicks,
   onBet,
 }: Props): ReactElement {
   const { user, balances, currency, openAuth } = useSession()
@@ -264,8 +264,8 @@ export function TrenballPanel({
                 backedWager={forNext ? null : backed.get(pick) ?? null}
                 queuedStake={queued.get(pick) ?? null}
                 forNext={forNext}
-                disabled={pending.has(pick) || !stakeUsable || overBalance}
-                loading={pending.has(pick)}
+                disabled={!stakeUsable || overBalance}
+                loading={pending.has(pick) || submittingPicks.includes(pick)}
                 title={reasonFor(pick)}
                 onClick={() => {
                   if (queued.has(pick)) onCancelQueue(pick)

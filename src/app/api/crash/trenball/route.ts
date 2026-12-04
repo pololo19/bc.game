@@ -14,6 +14,7 @@ import {
 const schema = z.object({
   currency: z.string(),
   wager: z.string(),
+  roundId: z.string().min(1).optional(),
   /**
    * Validated through the game module's own guard rather than a second literal
    * list, so a pick can never exist in the engine while the API rejects it.
@@ -44,6 +45,7 @@ export async function POST(req: Request) {
       currency: body.currency,
       wager: toMinor(body.wager),
       pick: body.pick,
+      roundId: body.roundId,
     })
     const balance = await getBalance(user.id, body.currency)
     return json({

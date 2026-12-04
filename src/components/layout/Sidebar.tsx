@@ -171,7 +171,7 @@ export function Sidebar({ open, onClose, collapsed, onToggleCollapse }: Props) {
                 </button>
               </div>
               {casinoOpen && (
-                <div className="mb-1 ml-5 flex flex-col border-l border-[#1e3a5f] pl-2">
+                <div className="mb-1 ml-5 flex flex-col gap-1 pl-2">
                   {GAMES.map((game) => (
                     <Link
                       key={game.slug}

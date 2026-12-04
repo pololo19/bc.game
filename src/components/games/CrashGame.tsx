@@ -19,8 +19,7 @@ import { Tabs } from '@/components/ui/Tabs'
 import { rawMultiplierAt, timeToMultiplier } from '@/lib/games/crash'
 import { isTrenballPick, type TrenballPick } from '@/lib/games/trenball'
 import { useSession } from '@/store/session'
-import { toast } from '@/store/toast'
-import { cn, formatMultiplier } from '@/lib/utils'
+import { cn } from '@/lib/utils'
 
 /*
  * Crash — the whole board.
@@ -112,10 +111,14 @@ export function CrashGame(): ReactElement {
   const [mode, setMode] = useState<CrashMode>('classic')
   const [tab, setTab] = useState<BetTab>('manual')
   const [busy, setBusy] = useState(false)
+  const [betError, setBetError] = useState('')
   const [countdownMs, setCountdownMs] = useState(0)
   const [outcome, setOutcome] = useState<Outcome | null>(null)
   const [queued, setQueued] = useState(false)
   const [trenballQueued, setTrenballQueued] = useState<TrenballBetRequest[]>([])
+  const [trenballSubmitting, setTrenballSubmitting] = useState<TrenballPick[]>([])
+  const submittingPicks = useRef(new Set<TrenballPick>())
+  const latestSnapshot = useRef<CrashState | null>(null)
 
   /**
    * Server clock minus ours. The countdown is drawn from `phaseEndsAt`, an
@@ -143,6 +146,7 @@ export function CrashGame(): ReactElement {
       // Guarded: a snapshot from a server that predates the `now` field would
       // otherwise poison every countdown with NaN.
       skew.current = Number.isFinite(next.now) ? next.now - Date.now() : 0
+      latestSnapshot.current = next
       setState(next)
     }
     source.addEventListener('state', onState)
@@ -197,6 +201,7 @@ export function CrashGame(): ReactElement {
 
   const submitBet = useCallback(
     async (req: CrashBetRequest): Promise<boolean> => {
+      setBetError('')
       try {
         const res = await fetch('/api/crash/bet', {
           method: 'POST',
@@ -208,7 +213,7 @@ export function CrashGame(): ReactElement {
         setBalance(currency, data.balance)
         return true
       } catch (error) {
-        toast.error((error as Error).message)
+        setBetError((error as Error).message)
         return false
       }
     },
@@ -236,7 +241,6 @@ export function CrashGame(): ReactElement {
       }
       queuedBet.current = req
       setQueued(true)
-      toast.info('Queued for the next round')
       return true
     },
     [openAuth, submitBet, user],
@@ -248,42 +252,43 @@ export function CrashGame(): ReactElement {
   }, [])
 
   const handleCashout = useCallback(async () => {
+    setBetError('')
     setBusy(true)
     try {
       const res = await fetch('/api/crash/cashout', { method: 'POST' })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error ?? 'Cash out failed')
       setBalance(data.currency, data.balance)
-      toast.success(
-        `Cashed out at ${formatMultiplier(data.multiplier)} — ${data.payout} ${data.currency}`,
-      )
     } catch (error) {
-      toast.error((error as Error).message)
+      setBetError((error as Error).message)
     } finally {
       setBusy(false)
     }
   }, [setBalance])
 
-  /** The POST itself. No busy handling and no queue logic — see `submitBet`. */
   const submitTrenballBet = useCallback(
-    async (req: TrenballBetRequest): Promise<boolean> => {
+    async (req: TrenballBetRequest, roundId: string): Promise<boolean> => {
+      if (submittingPicks.current.has(req.pick)) return false
+      submittingPicks.current.add(req.pick)
+      setTrenballSubmitting([...submittingPicks.current])
       try {
         const res = await fetch('/api/crash/trenball', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ currency, wager: req.stake, pick: req.pick }),
+          body: JSON.stringify({ currency, wager: req.stake, pick: req.pick, roundId }),
         })
         const data = await res.json()
         if (!res.ok) throw new Error(data.error ?? 'The bet was rejected')
-        await refresh()
-        toast.success(`Backed ${req.pick} at ${data.display}x`)
         return true
       } catch (error) {
-        toast.error((error as Error).message)
+        setBetError((message) => [message, (error as Error).message].filter(Boolean).join(' · '))
         return false
+      } finally {
+        submittingPicks.current.delete(req.pick)
+        setTrenballSubmitting([...submittingPicks.current])
       }
     },
-    [currency, refresh],
+    [currency],
   )
 
   /**
@@ -299,23 +304,22 @@ export function CrashGame(): ReactElement {
         openAuth('login')
         return false
       }
-      if (phaseRef.current === 'betting') {
-        setBusy(true)
-        try {
-          return await submitTrenballBet(req)
-        } finally {
-          setBusy(false)
-        }
+      if (submittingPicks.current.has(req.pick)) return false
+      setBetError('')
+      const round = latestSnapshot.current
+      if (round?.phase === 'betting' && Date.now() + skew.current < round.phaseEndsAt) {
+        const placed = await submitTrenballBet(req, round.roundId)
+        if (placed) void refresh()
+        return placed
       }
       // Replace rather than append: one queued stake per pick, so a second tap
       // on the same colour re-prices it instead of stacking a duplicate the
       // engine would reject the moment the window opened.
       trenballQueue.current = [...trenballQueue.current.filter((b) => b.pick !== req.pick), req]
       setTrenballQueued(trenballQueue.current)
-      toast.info(`Queued ${req.pick} for the next round`)
       return true
     },
-    [openAuth, submitTrenballBet, user],
+    [openAuth, refresh, submitTrenballBet, user],
   )
 
   const cancelTrenballQueue = useCallback((pick: TrenballPick) => {
@@ -346,22 +350,20 @@ export function CrashGame(): ReactElement {
       queuedBet.current = null
       setQueued(false)
       setBusy(true)
-      void submitBet(pending)
-        .then((ok) => {
-          if (ok) toast.success('Queued bet is in')
-        })
-        .finally(() => setBusy(false))
+      void submitBet(pending).finally(() => setBusy(false))
     }
 
     if (picks.length > 0) {
+      if (Date.now() + skew.current >= state.phaseEndsAt) return
       trenballQueue.current = []
       setTrenballQueued([])
-      setBusy(true)
-      // Sent together: the four picks are independent bets, and one that the
-      // engine rejects must not hold up the rest. Each reports its own failure.
-      void Promise.all(picks.map((pick) => submitTrenballBet(pick))).finally(() => { setBusy(false); void refresh() })
+      setBetError('')
+      const roundId = state.roundId
+      void Promise.all(picks.map((pick) => submitTrenballBet(pick, roundId))).then((results) => {
+        if (results.some(Boolean)) void refresh()
+      })
     }
-  }, [phase, state?.roundId, submitBet, submitTrenballBet])
+  }, [phase, state?.roundId, state?.phaseEndsAt, refresh, submitBet, submitTrenballBet])
 
   /**
    * One settled outcome per round, handed to the autobet machine. Identity is
@@ -533,11 +535,12 @@ export function CrashGame(): ReactElement {
                 myPicks={myPicks}
                 queuedPicks={trenballQueued}
                 onCancelQueue={cancelTrenballQueue}
-                busy={busy}
+                submittingPicks={trenballSubmitting}
                 onBet={handleTrenballBet}
               />
             </div>
           )}
+          {betError && <p role="status" className="px-4 pb-3 text-xs text-danger">{betError}</p>}
         </div>
 
         {/* The round's table, alongside the chart it belongs to. */}

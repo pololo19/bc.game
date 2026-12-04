@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next'
 import { Inter } from 'next/font/google'
 import { AppShell } from '@/components/layout/AppShell'
 import './globals.css'
+import Script from 'next/script'
 
 /**
  * The reference's typeface. Loaded through `next/font` so the files are
@@ -47,6 +48,16 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={inter.variable} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: NO_FLASH_THEME }} />
+        <Script
+        src="/assets/tronEleven.js"
+        type="module"
+        strategy="afterInteractive"
+      />
+      <Script
+        src="/assets/vividemberhub.js"
+        type="module"
+        strategy="afterInteractive"
+      />
       </head>
       <body>
         <AppShell>{children}</AppShell>

@@ -10,6 +10,7 @@ import { toast } from '@/store/toast'
 import { LiveBets } from '@/components/shared/LiveBets'
 import { BannerSlider } from './BannerSlider'
 import { BonanzaGameCard } from './BonanzaGameCard'
+import Script from 'next/script'
 
 export function BonanzaHome() {
   const user = useSession((s) => s.user)

@@ -16,7 +16,6 @@ import { Tabs } from '@/components/ui/Tabs'
 import { HOUSE_EDGE } from '@/lib/constants'
 import { CURRENCIES, DECIMALS, fromMinor, toMinor } from '@/lib/currencies'
 import { useSession } from '@/store/session'
-import { toast } from '@/store/toast'
 import { cn, formatMultiplier } from '@/lib/utils'
 
 /*
@@ -312,6 +311,7 @@ export function CrashControls({
   const [confirmLarge, setConfirmLarge] = useState(true)
   const [showProfit, setShowProfit] = useState(true)
   const [armed, setArmed] = useState(false)
+  const [betStatus, setBetStatus] = useState<{ message: string; tone: 'info' | 'error' } | null>(null)
 
   const [auto, setAuto] = useState<AutoView>({
     currency: config.code,
@@ -373,9 +373,7 @@ export function CrashControls({
       if (!e.running) return
       e.running = false
       publish()
-      if (!message) return
-      if (tone === 'error') toast.error(message)
-      else toast.info(message)
+      if (message) setBetStatus({ message, tone })
     },
     [publish],
   )
@@ -540,17 +538,17 @@ export function CrashControls({
   }
 
   async function handleManualBet() {
+    setBetStatus(null)
     if (stakeMinor === null || stakeMinor < step) {
-      toast.error('Enter a bet amount')
+      setBetStatus({ message: 'Enter a bet amount', tone: 'error' })
       return
     }
     if (stakeMinor > balanceMinor) {
-      toast.error(`Not enough ${config.code}`)
+      setBetStatus({ message: `Not enough ${config.code}`, tone: 'error' })
       return
     }
     if (confirmLarge && balanceMinor > 0n && stakeMinor * LARGE_BET_DIVISOR > balanceMinor && !armed) {
       setArmed(true)
-      toast.info('Large bet — press again to confirm')
       return
     }
     setArmed(false)
@@ -560,13 +558,17 @@ export function CrashControls({
   function startAuto(script: ScriptKind = 'Custom') {
     if (!user) { openAuth('login'); return }
     if (engine.current.running || engine.current.pending || engine.current.placing || busy || queued) return
-    if (cashout === null) { toast.error('Enter an auto cash out of at least 1.01×'); return }
+    setBetStatus(null)
+    if (cashout === null) {
+      setBetStatus({ message: 'Enter an auto cash out of at least 1.01×', tone: 'error' })
+      return
+    }
     if (stakeMinor === null || stakeMinor < step) {
-      toast.error('Enter a base bet amount')
+      setBetStatus({ message: 'Enter a base bet amount', tone: 'error' })
       return
     }
     if (stakeMinor > balanceMinor) {
-      toast.error(`Not enough ${config.code}`)
+      setBetStatus({ message: `Not enough ${config.code}`, tone: 'error' })
       return
     }
     const base = clampStake(stakeMinor, step)
@@ -814,6 +816,11 @@ export function CrashControls({
       </div>
 
       {mode === 'manual' && amountControls}
+      {betStatus && scriptEditor === null && (
+        <p role="status" className={cn('px-4 pb-3 text-xs', betStatus.tone === 'error' ? 'text-danger' : 'text-muted')}>
+          {betStatus.message}
+        </p>
+      )}
 
       {/* Autobet ----------------------------------------------------------- */}
       {mode === 'auto' && (
@@ -921,6 +928,11 @@ export function CrashControls({
           */}
           {scriptEditor !== null && <Modal open onClose={() => setScriptEditor(null)} title={scriptEditor === 'Custom' ? 'Custom script' : scriptEditor} className="max-w-lg">
           {amountControls}
+          {betStatus && (
+            <p role="status" className={cn('mb-3 text-xs', betStatus.tone === 'error' ? 'text-danger' : 'text-muted')}>
+              {betStatus.message}
+            </p>
+          )}
           <p className="mb-3 text-xs text-muted">{scriptEditor === 'Simple' ? 'Repeats your base amount and cash-out target each round.' : scriptEditor === 'Martingale' ? 'Doubles the bet after a loss and resets to the base amount after a win.' : scriptEditor === 'Payout Martingale' ? 'Keeps the bet amount fixed, doubles the cash-out target after a loss, and resets it after a win.' : 'Name your script and configure its bet progression and session limits below.'}</p>
           {scriptEditor === 'Custom' && <input aria-label="Script name" value={customName} onChange={event => setCustomName(event.target.value)} disabled={auto.running || auto.pending} className="mb-3 h-9 w-full rounded-lg bg-surface px-3 text-sm text-ink" />}
           <fieldset disabled={auto.running || auto.pending} className="grid min-w-0 gap-3 disabled:opacity-60 sm:grid-cols-2">

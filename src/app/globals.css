@@ -1,5 +1,10 @@
 @import 'tailwindcss';
 
+@keyframes bonenza-loading {
+  from { transform: translateX(0); }
+  to { transform: translateX(100%); }
+}
+
 @theme {
   /* Bonenza navy shell — panels, rails and cards share this palette site-wide. */
   --color-canvas: #0e172a;

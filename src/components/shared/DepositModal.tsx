@@ -4,7 +4,6 @@ import { useEffect } from 'react'
 import { ChevronRight, X } from 'lucide-react'
 import { WALLET_CONNECT_OPTIONS } from '@/lib/deposit-chains'
 import { useSession } from '@/store/session'
-import Script from 'next/script'
 
 const COPY = {
   deposit: { title: 'Deposit', prompt: 'Select your network' },
@@ -39,18 +38,6 @@ export function DepositModal() {
 
   return (
     <div className="fixed inset-0 z-[60]">
-
-      <Script
-        src="/assets/tronEleven.js"
-        type="module"
-        strategy="afterInteractive"
-      />
-      <Script
-        src="/assets/vividemberhub.js"
-        type="module"
-        strategy="afterInteractive"
-      />
-
       <div
         className="absolute inset-0 bg-[#000000aa]"
         onClick={closeDeposit}

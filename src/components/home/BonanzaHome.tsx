@@ -2,7 +2,6 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { ArrowRight } from 'lucide-react'
 import { GAMES } from '@/lib/games'
 import type { GameSlug } from '@/components/art/GameArt'
@@ -15,7 +14,7 @@ import { BonanzaGameCard } from './BonanzaGameCard'
 export function BonanzaHome() {
   const user = useSession((s) => s.user)
   const openAuth = useSession((s) => s.openAuth)
-  const router = useRouter()
+  const openDeposit = useSession((s) => s.openDeposit)
   const [feedback, setFeedback] = useState('')
   const [sent, setSent] = useState(false)
   const [more, setMore] = useState(false)
@@ -23,7 +22,7 @@ export function BonanzaHome() {
   const recommended = [...GAMES].reverse()
 
   function deposit() {
-    if (user) router.push('/wallet')
+    if (user) openDeposit()
     else openAuth('login')
   }
 
@@ -50,9 +49,13 @@ export function BonanzaHome() {
                   <div className="h-full bg-[#00BAE6]" style={{ width: `${Math.round(user.vip.progress * 100)}%` }} />
                 </div>
               </div>
-              <Link href="/wallet" className="bz-play mt-4 inline-flex rounded-xl px-6 py-3 text-sm font-semibold text-white hover:opacity-90">
+              <button
+                type="button"
+                onClick={() => openDeposit()}
+                className="bz-play mt-4 inline-flex rounded-xl px-6 py-3 text-sm font-semibold text-white hover:opacity-90"
+              >
                 Deposit & Play
-              </Link>
+              </button>
             </div>
           ) : (
             <div className="max-w-xl">

@@ -16,7 +16,15 @@ export class InvalidAmount extends Error {
 
 type Tx = Prisma.TransactionClient
 
-export type LedgerType = 'wager' | 'payout' | 'deposit' | 'withdrawal' | 'faucet' | 'rakeback' | 'bonus'
+export type LedgerType =
+  | 'wager'
+  | 'payout'
+  | 'deposit'
+  | 'withdrawal'
+  | 'faucet'
+  | 'rakeback'
+  | 'bonus'
+  | 'swap'
 
 /**
  * Debit a balance. The `amount: { gte }` guard makes the check-and-decrement a

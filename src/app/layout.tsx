@@ -24,9 +24,11 @@ const inter = Inter({
 const NO_FLASH_THEME = `document.documentElement.dataset.theme='dark'`
 
 export const metadata: Metadata = {
+  applicationName: 'Bonenza',
+  icons: { icon: '/bonenza-favicon.ico' },
   title: {
-    default: 'BC.GAME',
-    template: '%s · BC.GAME',
+    default: 'Bonenza',
+    template: '%s · Bonenza',
   },
   description:
     'Provably fair crypto casino originals: Dice, Limbo, Mines, Plinko, Wheel and multiplayer Crash.',

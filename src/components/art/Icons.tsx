@@ -31,30 +31,20 @@ function uid(prefix: string, seed: string): string {
 type Ramp = readonly [light: string, base: string, dark: string]
 
 const COIN_RAMPS: Record<string, Ramp> = {
-  BTC: ['#ffc061', '#f7931a', '#b8680a'],
   ETH: ['#9aabf5', '#627eea', '#3a55c8'],
+  BNB: ['#f8d06b', '#f3ba2f', '#c99412'],
+  MATIC: ['#b58cff', '#8247e5', '#5a2ea8'],
+  AVAX: ['#ff7a7b', '#e84142', '#a81f20'],
+  FTM: ['#6b9bff', '#1969ff', '#0d3fa0'],
+  CRO: ['#4d7ec7', '#002d74', '#001845'],
+  TRX: ['#ff6b78', '#ff0013', '#b3000d'],
   USDT: ['#4fd3a6', '#26a17b', '#147054'],
-  SOL: ['#7bfcc6', '#14f195', '#08a163'],
-  LTC: ['#d7dadb', '#a5a8a9', '#6f7476'],
-  DOGE: ['#e8d173', '#c2a633', '#87701c'],
+  USDC: ['#5b9fef', '#2775ca', '#1a4f8c'],
 }
 
 const NEUTRAL_RAMP: Ramp = ['#8b95a7', '#6b7382', '#454c59']
 
 const COIN_GLYPHS: Record<string, ReactElement> = {
-  BTC: (
-    <g fill="#fff">
-      <g fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M11.8 9.4v13.2" />
-        <path d="M11.8 9.4h4.6a3.4 3.4 0 0 1 0 6.8h-4.6" />
-        <path d="M11.8 16.2h5.2a3.4 3.4 0 0 1 0 6.8h-5.2" />
-      </g>
-      <rect x="13.4" y="5.9" width="2.1" height="4.3" rx="1.05" />
-      <rect x="17.4" y="5.9" width="2.1" height="4.3" rx="1.05" />
-      <rect x="13.4" y="21.8" width="2.1" height="4.3" rx="1.05" />
-      <rect x="17.4" y="21.8" width="2.1" height="4.3" rx="1.05" />
-    </g>
-  ),
   ETH: (
     <g fill="#fff">
       <path d="M16 4 9.4 16 16 19.9Z" opacity=".6" />
@@ -78,23 +68,49 @@ const COIN_GLYPHS: Record<string, ReactElement> = {
       <path d="M9.4 8.2h13.2v3.7h-4.7v13.9h-3.8V11.9H9.4Z" fill="#fff" />
     </g>
   ),
-  SOL: (
+  USDC: (
     <g fill="#fff">
-      <path d="M10.5 7.8h14.2l-3.2 3.4H7.3Z" opacity=".95" />
-      <path d="M7.3 14.3h14.2l3.2 3.4H10.5Z" opacity=".8" />
-      <path d="M10.5 20.8h14.2l-3.2 3.4H7.3Z" />
+      <circle cx="16" cy="16" r="7.2" fill="none" stroke="#fff" strokeWidth="1.8" />
+      <path d="M16 9.2v13.6M13.2 12.2h4.2c1.5 0 2.6.9 2.6 2.2S18.9 16.6 17.4 16.6H13.2M13.2 16.6h4.4c1.6 0 2.8.9 2.8 2.3s-1.2 2.3-2.8 2.3H13.2" fill="none" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" />
     </g>
   ),
-  LTC: (
-    <g fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M17.8 7.4 14.6 22.4h8.2" />
-      <path d="M9.4 18.4 19.6 14.8" />
+  BNB: (
+    <g fill="#fff">
+      <path d="M16 6.5 20.8 11.3 16 16.1 11.2 11.3 16 6.5z" />
+      <path d="M7.8 14.2 12 18.4 7.8 22.6 3.6 18.4 7.8 14.2z" opacity=".85" />
+      <path d="M24.2 14.2 28.4 18.4 24.2 22.6 20 18.4 24.2 14.2z" opacity=".85" />
+      <path d="M16 17.4 20.2 21.6 16 25.8 11.8 21.6 16 17.4z" />
     </g>
   ),
-  DOGE: (
-    <g fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M12.4 8.2h4.4a7.8 7.8 0 0 1 0 15.6h-4.4Z" />
-      <path d="M8.6 16h7" />
+  MATIC: (
+    <g fill="#fff">
+      <path d="M10.2 12.2 16 8.8l5.8 3.4v6.8L16 22.4l-5.8-3.4V12.2z" opacity=".95" />
+      <path d="M12.4 13.4 16 11.3l3.6 2.1v4.2L16 19.7l-3.6-2.1v-4.2z" opacity=".55" />
+    </g>
+  ),
+  AVAX: (
+    <g fill="#fff">
+      <path d="M16 7.2 22.8 24.2h-3.6l-1.4-3.4h-7.6l-1.4 3.4H5.2L16 7.2z" />
+      <path d="M13.2 17.2h5.6L16 11.4 13.2 17.2z" opacity=".55" />
+    </g>
+  ),
+  FTM: (
+    <g fill="#fff">
+      <circle cx="16" cy="16" r="7.4" fill="none" stroke="#fff" strokeWidth="1.8" />
+      <circle cx="16" cy="16" r="2.4" />
+      <path d="M16 8.8v3.2M16 20v3.2M8.8 16h3.2M20 16h3.2" stroke="#fff" strokeWidth="1.5" strokeLinecap="round" />
+    </g>
+  ),
+  CRO: (
+    <g fill="#fff">
+      <path d="M16 6.2 23.4 10.4v8.4L16 22.8 8.6 18.8v-8.4L16 6.2z" opacity=".95" />
+      <path d="M16 10.2 20.2 12.6v4.8L16 19.8 11.8 17.4v-4.8L16 10.2z" opacity=".5" />
+    </g>
+  ),
+  TRX: (
+    <g fill="#fff">
+      <path d="M8.2 8.4h15.6l-7.8 15.2L8.2 8.4z" opacity=".95" />
+      <path d="M12.2 10.2h7.6L16 18.4 12.2 10.2z" opacity=".55" />
     </g>
   ),
 }

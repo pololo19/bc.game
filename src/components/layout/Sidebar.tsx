@@ -5,7 +5,6 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
   ChevronDown,
-  Goal,
   HeartHandshake,
   History,
   Menu,
@@ -61,17 +60,18 @@ export function Sidebar({ open, onClose, collapsed, onToggleCollapse }: Props) {
     else openSpin()
   }
 
-  const row =
-    'flex items-center gap-4 rounded-xl px-4 py-2.5 text-sm font-medium text-[#98A7B5] transition-colors hover:bg-[#283548] hover:text-white'
-  const group = 'flex flex-col gap-1 rounded-xl bg-[#283548]/30 p-1'
+  const group = 'flex flex-col gap-1 rounded-xl bg-[#0c2442]/80 p-1'
+  const accordion =
+    'flex w-full items-center rounded-xl text-sm font-medium text-muted transition-colors hover:bg-[#12365a] hover:text-ink'
+  const accordionActive = 'bg-[#12365a] text-brand'
 
   return (
     <>
-      {open && <div className="fixed inset-0 z-30 bg-black/60 lg:hidden" onClick={onClose} aria-hidden />}
+      {open && <div className="fixed inset-0 z-30 bg-[#06101f]/70 lg:hidden" onClick={onClose} aria-hidden />}
 
       <aside
         className={cn(
-          'fixed inset-y-0 left-0 z-40 flex w-[244px] shrink-0 flex-col bg-[#0E172A] transition-[width,transform] duration-200',
+          'fixed inset-y-0 left-0 z-40 flex w-[244px] shrink-0 flex-col bg-[#0c2442] transition-[width,transform] duration-200',
           'lg:sticky lg:top-0 lg:z-30 lg:h-dvh lg:translate-x-0',
           open ? 'translate-x-0' : 'invisible -translate-x-full lg:visible',
           collapsed && 'lg:w-[62px]',
@@ -83,7 +83,7 @@ export function Sidebar({ open, onClose, collapsed, onToggleCollapse }: Props) {
             onClick={onToggleCollapse}
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             aria-expanded={!collapsed}
-            className="hidden size-10 place-items-center rounded-md text-[#98A7B5] hover:bg-[#283548] hover:text-white lg:grid"
+            className="hidden size-10 place-items-center rounded-md text-muted hover:bg-[#12365a] hover:text-ink lg:grid"
           >
             <Menu className="size-[18px]" strokeWidth={2.5} />
           </button>
@@ -94,7 +94,7 @@ export function Sidebar({ open, onClose, collapsed, onToggleCollapse }: Props) {
             type="button"
             onClick={onClose}
             aria-label="Close menu"
-            className="ml-auto grid size-10 place-items-center rounded-md text-[#98A7B5] hover:bg-[#283548] hover:text-white lg:hidden"
+            className="ml-auto grid size-10 place-items-center rounded-md text-muted hover:bg-[#12365a] hover:text-ink lg:hidden"
           >
             <X className="size-5" />
           </button>
@@ -135,14 +135,28 @@ export function Sidebar({ open, onClose, collapsed, onToggleCollapse }: Props) {
             </Link>
 
             {user && (
-              <Link href="/referral" onClick={onClose} className="block">
-                <img src="/img/refer.png" alt="Refer a friend and earn" className="w-full rounded-md object-contain" />
+              <Link href="/referral" onClick={onClose} className="relative block aspect-[212/53] overflow-hidden rounded-[3px]">
+                {/* Crop the padding baked into the 229 × 70 PNG. */}
+                <img
+                  src="/img/refer.png"
+                  alt="Refer a friend and earn"
+                  className="absolute left-[-3.3%] top-[-22.64%] h-auto w-[108.02%] max-w-none"
+                />
               </Link>
             )}
 
             <div className={group}>
-              <div className={cn(row, 'p-0 pr-1', within(pathname, '/casino') && 'bg-[#283548] text-white')}>
-                <Link href="/casino" onClick={onClose} className="flex min-w-0 flex-1 items-center gap-4 px-4 py-2.5">
+              <div
+                className={cn(
+                  accordion,
+                  within(pathname, '/casino') && accordionActive,
+                )}
+              >
+                <Link
+                  href="/casino"
+                  onClick={onClose}
+                  className="flex min-w-0 flex-1 items-center gap-4 px-4 py-2.5"
+                >
                   <img src="/img/header/casino.png" alt="" className="size-5 object-contain" />
                   <span>Casino</span>
                 </Link>
@@ -151,13 +165,13 @@ export function Sidebar({ open, onClose, collapsed, onToggleCollapse }: Props) {
                   aria-expanded={casinoOpen}
                   aria-label="Show original games"
                   onClick={() => setCasinoOpen((v) => !v)}
-                  className="grid size-8 place-items-center rounded-md hover:bg-white/10"
+                  className="mr-1.5 grid size-8 shrink-0 place-items-center rounded-lg text-current hover:bg-white/10"
                 >
                   <ChevronDown className={cn('size-4 transition-transform', casinoOpen && 'rotate-180')} />
                 </button>
               </div>
               {casinoOpen && (
-                <div className="mb-1 ml-5 flex flex-col border-l border-white/10 pl-2">
+                <div className="mb-1 ml-5 flex flex-col border-l border-[#1e3a5f] pl-2">
                   {GAMES.map((game) => (
                     <Link
                       key={game.slug}
@@ -165,8 +179,8 @@ export function Sidebar({ open, onClose, collapsed, onToggleCollapse }: Props) {
                       onClick={onClose}
                       aria-current={pathname === `/game/${game.slug}` ? 'page' : undefined}
                       className={cn(
-                        'flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-[#98A7B5] hover:bg-[#283548] hover:text-white',
-                        pathname === `/game/${game.slug}` && 'bg-[#283548] text-white',
+                        'flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted hover:bg-[#12365a] hover:text-ink',
+                        pathname === `/game/${game.slug}` && 'bg-[#12365a] text-ink',
                       )}
                     >
                       <GameIcon slug={game.slug} className="size-5 shrink-0" />
@@ -178,7 +192,6 @@ export function Sidebar({ open, onClose, collapsed, onToggleCollapse }: Props) {
             </div>
 
             <div className={group}>
-              <SideLink href="/sports" label="Sports" pathname={pathname} onClick={onClose} icon={<Goal className="size-5" />} />
               <SideLink href="/lottery" label="Lottery" pathname={pathname} onClick={onClose} icon={<Ticket className="size-5" />} />
               <SideLink href="/predictions" label="Up & Down" pathname={pathname} onClick={onClose} icon={<TrendingUp className="size-5" />} />
             </div>
@@ -198,7 +211,7 @@ export function Sidebar({ open, onClose, collapsed, onToggleCollapse }: Props) {
                 type="button"
                 aria-label="Bonus"
                 onClick={launchSpin}
-                className="grid size-11 place-items-center rounded-lg text-[#98A7B5] hover:bg-[#283548] hover:text-white"
+                className="grid size-11 place-items-center rounded-lg text-muted hover:bg-[#12365a] hover:text-ink"
               >
                 <img src="/img/sidebar/bonus.png" alt="" className="size-7 object-contain" />
               </button>
@@ -211,7 +224,7 @@ export function Sidebar({ open, onClose, collapsed, onToggleCollapse }: Props) {
                 type="button"
                 aria-label="Spin"
                 onClick={launchSpin}
-                className="grid size-11 place-items-center rounded-lg text-[#98A7B5] hover:bg-[#283548] hover:text-white"
+                className="grid size-11 place-items-center rounded-lg text-muted hover:bg-[#12365a] hover:text-ink"
               >
                 <img src="/img/sidebar/spin.png" alt="" className="size-7 object-contain" />
               </button>
@@ -224,9 +237,6 @@ export function Sidebar({ open, onClose, collapsed, onToggleCollapse }: Props) {
                 <GameIcon slug={game.slug} className="size-5" />
               </RailLink>
             ))}
-            <RailLink href="/sports" label="Sports" onClick={onClose} rail={rail}>
-              <Goal className="size-5" />
-            </RailLink>
             <RailLink href="/predictions" label="Up & Down" onClick={onClose} rail={rail}>
               <TrendingUp className="size-5" />
             </RailLink>
@@ -261,8 +271,8 @@ function SideLink({
       onClick={onClick}
       aria-current={on ? 'page' : undefined}
       className={cn(
-        'flex items-center gap-4 rounded-xl px-4 py-2.5 text-sm font-medium text-[#98A7B5] hover:bg-[#283548] hover:text-white',
-        on && 'bg-[#283548] text-white',
+        'flex items-center gap-4 rounded-xl px-4 py-2.5 text-sm font-medium text-muted hover:bg-[#12365a] hover:text-ink',
+        on && 'bg-[#12365a] text-ink',
       )}
     >
       <span className="grid size-5 place-items-center">{icon}</span>
@@ -290,7 +300,7 @@ function RailLink({
         href={href}
         aria-label={label}
         onClick={onClick}
-        className="grid size-11 place-items-center rounded-lg text-[#98A7B5] hover:bg-[#283548] hover:text-white"
+        className="grid size-11 place-items-center rounded-lg text-muted hover:bg-[#12365a] hover:text-ink"
       >
         {children}
       </Link>

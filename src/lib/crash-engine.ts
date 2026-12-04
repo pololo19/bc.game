@@ -291,11 +291,21 @@ class CrashEngine {
    */
   private ticking = false
 
+  private dbErrorLoggedAt = 0
+
   private async tick() {
     if (this.ticking) return
     this.ticking = true
     try {
       await this.step()
+    } catch (error) {
+      // Remote DB blips must not become unhandledRejection spam every 100ms.
+      const now = Date.now()
+      if (now - this.dbErrorLoggedAt > 15_000) {
+        this.dbErrorLoggedAt = now
+        const message = error instanceof Error ? error.message : String(error)
+        console.error('[crash] tick failed:', message.split('\n')[0])
+      }
     } finally {
       this.ticking = false
     }

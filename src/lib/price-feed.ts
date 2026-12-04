@@ -39,9 +39,9 @@ export const DEFAULT_SIGMA = 0.0006
 
 /** Colours match the currency swatches in `lib/currencies.ts`. */
 export const PREDICTION_ASSETS: PredictionAsset[] = [
-  { symbol: 'BTC', name: 'Bitcoin', basePrice: 60000, sigma: 0.0006, color: '#f7931a' },
   { symbol: 'ETH', name: 'Ethereum', basePrice: 1700, sigma: 0.0009, color: '#627eea' },
-  { symbol: 'SOL', name: 'Solana', basePrice: 75, sigma: 0.0014, color: '#14f195' },
+  { symbol: 'BNB', name: 'BNB', basePrice: 580, sigma: 0.0012, color: '#f3ba2f' },
+  { symbol: 'TRX', name: 'Tron', basePrice: 0.12, sigma: 0.0016, color: '#ff0013' },
 ]
 
 const BY_SYMBOL = new Map(PREDICTION_ASSETS.map((a) => [a.symbol, a]))
@@ -65,7 +65,7 @@ export function roundClientSeed(asset: string, roundIndex: number): string {
   return `${asset}:${roundIndex}`
 }
 
-/** Live path precision — enough for BTC cents and SOL sub-cent prints. */
+/** Live path precision — enough for ETH cents and TRX sub-cent prints. */
 function round2(value: number): number {
   const abs = Math.abs(value)
   const decimals = abs >= 1000 ? 2 : abs >= 100 ? 3 : abs >= 1 ? 4 : 6

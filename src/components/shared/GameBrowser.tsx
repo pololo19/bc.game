@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { Search, Star, LayoutGrid, Zap, Goal, Ticket, TrendingUp, X } from 'lucide-react'
+import { Search, Star, LayoutGrid, Zap, Ticket, TrendingUp, X } from 'lucide-react'
 import { GAMES } from '@/lib/games'
 import { GameCard } from './GameCard'
 import { cn } from '@/lib/utils'

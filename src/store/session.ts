@@ -23,6 +23,9 @@ interface SessionState {
   authMode: 'login' | 'register'
   profileOpen: boolean
   spinOpen: boolean
+  depositOpen: boolean
+  depositContext: 'deposit' | 'login' | 'register'
+  withdrawOpen: boolean
 
   refresh: () => Promise<void>
   setCurrency: (code: string) => void
@@ -33,6 +36,10 @@ interface SessionState {
   closeProfile: () => void
   openSpin: () => void
   closeSpin: () => void
+  openDeposit: (context?: SessionState['depositContext']) => void
+  closeDeposit: () => void
+  openWithdraw: () => void
+  closeWithdraw: () => void
   logout: () => Promise<void>
 }
 
@@ -49,6 +56,9 @@ export const useSession = create<SessionState>((set, get) => ({
   authMode: 'login',
   profileOpen: false,
   spinOpen: false,
+  depositOpen: false,
+  depositContext: 'deposit',
+  withdrawOpen: false,
 
   refresh: async () => {
     const sequence = ++refreshSequence
@@ -88,17 +98,46 @@ export const useSession = create<SessionState>((set, get) => ({
   },
 
   openAuth: (mode = 'login') =>
-    set({ authOpen: true, authMode: mode, profileOpen: false, spinOpen: false }),
+    set({
+      authOpen: true,
+      authMode: mode,
+      profileOpen: false,
+      spinOpen: false,
+      depositOpen: false,
+      withdrawOpen: false,
+    }),
   closeAuth: () => set({ authOpen: false }),
-  openProfile: () => set({ profileOpen: true, authOpen: false, spinOpen: false }),
+  openProfile: () =>
+    set({ profileOpen: true, authOpen: false, spinOpen: false, depositOpen: false, withdrawOpen: false }),
   closeProfile: () => set({ profileOpen: false }),
-  openSpin: () => set({ spinOpen: true, authOpen: false, profileOpen: false }),
+  openSpin: () =>
+    set({ spinOpen: true, authOpen: false, profileOpen: false, depositOpen: false, withdrawOpen: false }),
   closeSpin: () => set({ spinOpen: false }),
+  openDeposit: (context = 'deposit') =>
+    set({
+      depositOpen: true,
+      depositContext: context,
+      authOpen: false,
+      profileOpen: false,
+      spinOpen: false,
+      withdrawOpen: false,
+    }),
+  closeDeposit: () => set({ depositOpen: false }),
+  openWithdraw: () =>
+    set({ withdrawOpen: true, authOpen: false, profileOpen: false, spinOpen: false, depositOpen: false }),
+  closeWithdraw: () => set({ withdrawOpen: false }),
 
   logout: async () => {
     await fetch('/api/auth/logout', { method: 'POST' })
     refreshSequence += 1
-    set({ user: null, balances: {}, profileOpen: false, spinOpen: false })
+    set({
+      user: null,
+      balances: {},
+      profileOpen: false,
+      spinOpen: false,
+      depositOpen: false,
+      withdrawOpen: false,
+    })
   },
 }))
 

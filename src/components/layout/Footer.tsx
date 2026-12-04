@@ -1,19 +1,8 @@
 import Link from 'next/link'
+import { DEPOSIT_CHAINS } from '@/lib/deposit-chains'
 
-const NETWORKS = [
-  { icon: '/img/icon/eth-icon.png', network: 'Ethereum', token: 'ETH' },
-  { icon: '/img/icon/binance-icon.png', network: 'BSC', token: 'BNB' },
-  { icon: '/img/icon/polygon-icon.png', network: 'Polygon', token: 'POL' },
-  { icon: '/img/icon/LTC.png', badge: '/img/fiats/BNB.png', network: 'BSC', token: 'LTC' },
-  { icon: '/img/icon/WBTC.png', badge: '/img/fiats/BNB.png', network: 'BSC', token: 'WBTC' },
-  { icon: '/img/icon/USDT-logo.svg', badge: '/img/fiats/black_eth.png', network: 'Ethereum', token: 'USDT' },
-  { icon: '/img/icon/USDC.png', badge: '/img/fiats/BNB.png', network: 'BSC', token: 'USDC' },
-  { icon: '/img/icon/DOGE.png', badge: '/img/fiats/BNB.png', network: 'BSC', token: 'DOGE' },
-  { icon: '/img/icon/SHIB.png', badge: '/img/fiats/BNB.png', network: 'BSC', token: 'SHIB' },
-  { icon: '/img/icon/XRP.png', badge: '/img/fiats/BNB.png', network: 'BSC', token: 'XRP' },
-  { icon: '/img/icon/DAI.png', badge: '/img/fiats/BNB.png', network: 'BSC', token: 'DAI' },
-  { icon: '/img/icon/SLC.png', badge: '/img/fiats/BNB.png', network: 'BSC', token: 'SLC' },
-]
+/** Accepted Networks — same list as deposit picker (all EVM + Tron). */
+const NETWORKS = DEPOSIT_CHAINS.map((c) => ({ icon: c.icon, network: c.label }))
 
 const link = 'text-sm text-[#98A7B5] hover:text-white'
 
@@ -25,7 +14,7 @@ export function Footer() {
           <Column title="Casino" bar="#0DFDE4">
             <Link className={link} href="/casino">Casino Home</Link>
             <Link className={link} href="/casino">Slots</Link>
-            <Link className={link} href="/sports">Racing</Link>
+            <Link className={link} href="/lottery">Lottery</Link>
             <Link className={link} href="/casino">Live Casino</Link>
             <Link className={link} href="/casino">New Releases</Link>
             <Link className={link} href="/">Recommended</Link>
@@ -62,11 +51,8 @@ export function Footer() {
           <p className="text-sm font-semibold text-white sm:text-lg">Accepted Networks</p>
           <div className="mt-5 flex flex-wrap items-center justify-center gap-4 sm:gap-5">
             {NETWORKS.map((item) => (
-              <Link key={item.token + item.network} href="/wallet" title={`${item.token} · ${item.network}`} className="relative">
-                <img src={item.icon} alt={item.token} className="size-12 object-contain" />
-                {item.badge && (
-                  <img src={item.badge} alt="" className="absolute bottom-0 right-0 size-5 rounded-full border-2 border-white bg-white object-contain" />
-                )}
+              <Link key={item.network} href="/wallet" title={item.network} className="relative">
+                <img src={item.icon} alt={item.network} className="size-12 object-contain" />
               </Link>
             ))}
           </div>

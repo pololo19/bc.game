@@ -173,6 +173,8 @@ function Overview({
   onOpenStats: () => void
   onClose: () => void
 }) {
+  const openWithdraw = useSession((s) => s.openWithdraw)
+
   return (
     <div className="space-y-4">
       <div className="flex flex-col items-center text-center">
@@ -278,13 +280,16 @@ function Overview({
         >
           Wallet
         </Link>
-        <Link
-          href="/wallet/withdraw"
-          onClick={onClose}
+        <button
+          type="button"
+          onClick={() => {
+            onClose()
+            openWithdraw()
+          }}
           className="grid h-11 place-items-center rounded-xl border border-brand/40 bg-brand/15 text-sm font-semibold text-brand hover:bg-brand/25 hover:text-white"
         >
           Withdraw
-        </Link>
+        </button>
       </div>
     </div>
   )

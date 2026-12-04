@@ -4,7 +4,7 @@ import { PredictionPanel } from '@/components/predictions/PredictionPanel'
 export const metadata: Metadata = {
   title: 'Up & Down',
   description:
-    'Call the next move up or down on live BTC / ETH / SOL prices. Correct calls pay 1.98x; a flat close is refunded.',
+    'Call the next move up or down on live ETH / BNB / TRX prices. Correct calls pay 1.98x; a flat close is refunded.',
 }
 
 export default function PredictionsPage() {

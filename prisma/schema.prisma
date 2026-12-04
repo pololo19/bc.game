@@ -37,7 +37,6 @@ model User {
   crashBets    CrashBet[]
   minesGames   MinesGame[]
 
-  sportBets      SportBet[]
   lotteryTickets LotteryTicket[]
   predictionBets PredictionBet[]
   referralRewardsAsReferrer ReferralReward[] @relation("ReferralReferrer")
@@ -235,118 +234,6 @@ model MinesGame {
 }
 
 // ---------------------------------------------------------------------------
-// SPORTSBOOK
-//
-// There is no live odds feed in this build and no network access at all. Every
-// fixture, price and result is SIMULATED server-side. What makes that honest
-// rather than arbitrary: each event commits to `hash = sha256(serverSeed)` when
-// it is created, and the final score is derived from that seed on settlement.
-// The seed is revealed with the result, so anyone can recompute the score and
-// confirm it was fixed before the first bet was ever taken.
-//
-// Prices carry the same 1% edge as every other game: fair decimal odds are
-// 1 / probability, and the offered `odds` are 0.99 / probability.
-// ---------------------------------------------------------------------------
-
-/// One simulated fixture. `serverSeed` is only meaningful to a client once
-/// `status` is "settled" — before that only `hash` is published.
-model SportEvent {
-  id         String    @id @default(cuid())
-  sport      String // soccer | basketball | tennis | esports
-  league     String
-  homeTeam   String
-  awayTeam   String
-  startsAt   DateTime
-  status     String    @default("scheduled") // scheduled | live | settled
-  homeScore  Int?
-  awayScore  Int?
-  serverSeed String // revealed on settle
-  hash       String // sha256(serverSeed) — committed before betting opens
-  settledAt  DateTime?
-  createdAt  DateTime  @default(now())
-
-  markets SportMarket[]
-
-  @@index([status, startsAt])
-  @@index([sport, startsAt])
-  @@index([startsAt])
-}
-
-/// A betting market on an event (match result, over/under, both teams to score).
-model SportMarket {
-  id        String   @id @default(cuid())
-  eventId   String
-  kind      String // 1x2 | totals | btts
-  name      String
-  status    String   @default("open") // open | suspended | settled
-  createdAt DateTime @default(now())
-
-  event      SportEvent       @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  selections SportSelection[]
-
-  @@index([eventId])
-  @@index([eventId, kind])
-  @@index([status])
-}
-
-/// One outcome a player can back. `probability` is the simulator's true chance;
-/// `odds` is the priced-in version (0.99 / probability), so the 1% edge lives in
-/// the price, never in a skewed RNG.
-model SportSelection {
-  id          String   @id @default(cuid())
-  marketId    String
-  label       String
-  odds        Float
-  probability Float
-  result      String   @default("pending") // pending | won | lost | void
-  createdAt   DateTime @default(now())
-
-  market SportMarket   @relation(fields: [marketId], references: [id], onDelete: Cascade)
-  legs   SportBetLeg[]
-
-  @@index([marketId])
-  @@index([result])
-}
-
-/// A slip. One leg is a single; more than one leg is an accumulator (parlay) and
-/// `combinedOdds` is the product of every leg's odds at placement.
-model SportBet {
-  id              String    @id @default(cuid())
-  userId          String
-  currency        String
-  stake           BigInt
-  potentialPayout BigInt
-  payout          BigInt    @default(0)
-  combinedOdds    Float
-  status          String    @default("open") // open | won | lost | void
-  settledAt       DateTime?
-  createdAt       DateTime  @default(now())
-
-  user User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  legs SportBetLeg[]
-
-  @@index([userId, createdAt])
-  @@index([status])
-  @@index([createdAt])
-}
-
-/// Join row between a slip and a selection. Odds are frozen at placement so a
-/// later price move can never change what an already-placed bet pays.
-model SportBetLeg {
-  id              String   @id @default(cuid())
-  betId           String
-  selectionId     String
-  oddsAtPlacement Float
-  createdAt       DateTime @default(now())
-
-  bet       SportBet       @relation(fields: [betId], references: [id], onDelete: Cascade)
-  selection SportSelection @relation(fields: [selectionId], references: [id], onDelete: Cascade)
-
-  @@index([betId])
-  @@index([selectionId])
-}
-
-// ---------------------------------------------------------------------------
 // LOTTERY
 //
 // Draws are pre-committed the same way crash rounds are: the server seed is
@@ -408,7 +295,7 @@ model LotteryTicket {
 
 model PredictionRound {
   id         String    @id @default(cuid())
-  asset      String // BTC | ETH | SOL — a label on the simulation, not a real ticker
+  asset      String // ETH | BNB | TRX — EVM / Tron only
   roundIndex Int
   serverSeed String // revealed on settle
   hash       String // sha256(serverSeed) — committed before betting opens

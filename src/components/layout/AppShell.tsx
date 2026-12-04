@@ -8,6 +8,8 @@ import { TopBar } from './TopBar'
 import { Footer } from './Footer'
 import { ChatPanel } from './ChatPanel'
 import { AuthModal } from '@/components/shared/AuthModal'
+import { DepositModal } from '@/components/shared/DepositModal'
+import { WithdrawModal } from '@/components/shared/WithdrawModal'
 import { ProfileModal } from '@/components/shared/ProfileModal'
 import { SpinModal } from '@/components/shared/SpinModal'
 import { Toaster } from '@/components/ui/Toaster'
@@ -82,6 +84,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <MobileNav onMenu={() => setMenuOpen(true)} onChat={toggleChat} chatOpen={chatOpen} />
       <AuthModal />
+      <DepositModal />
+      <WithdrawModal />
       <ProfileModal />
       <SpinModal />
       <Toaster />

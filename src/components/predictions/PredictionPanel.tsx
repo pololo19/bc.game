@@ -86,9 +86,9 @@ interface AssetTab {
 }
 
 const PLACEHOLDER_ASSETS: AssetTab[] = [
-  { asset: 'BTC', name: 'Bitcoin' },
   { asset: 'ETH', name: 'Ethereum' },
-  { asset: 'SOL', name: 'Solana' },
+  { asset: 'BNB', name: 'BNB' },
+  { asset: 'TRX', name: 'Tron' },
 ]
 
 const CHIP_BTN =
@@ -390,9 +390,9 @@ function trimAmount(value: number, decimals: number): string {
 }
 
 const ASSET_ICONS: Record<string, string> = {
-  BTC: '/img/icon/bitcoin-icon.png',
   ETH: '/img/icon/eth-icon.png',
-  SOL: '/img/icon/sol-icon.png',
+  BNB: '/img/icon/binance-icon.png',
+  TRX: '/img/icon/trx-icon.png',
 }
 
 function AssetIcon({ asset, className }: { asset: string; className?: string }) {

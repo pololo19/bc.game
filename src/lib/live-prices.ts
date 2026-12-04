@@ -7,9 +7,13 @@ import { PREDICTION_ASSETS } from './price-feed'
  */
 
 const BINANCE_SYMBOL: Record<string, string> = {
-  BTC: 'BTCUSDT',
   ETH: 'ETHUSDT',
-  SOL: 'SOLUSDT',
+  BNB: 'BNBUSDT',
+  MATIC: 'MATICUSDT',
+  AVAX: 'AVAXUSDT',
+  FTM: 'FTMUSDT',
+  CRO: 'CROUSDT',
+  TRX: 'TRXUSDT',
 }
 
 const FALLBACK: Record<string, number> = Object.fromEntries(

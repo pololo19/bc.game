@@ -32,7 +32,18 @@ interface Props {
 }
 
 export function TopBar({ onMenu, onToggleChat, chatOpen }: Props) {
-  const { user, balances, currency, setCurrency, openAuth, openProfile, logout, loading } = useSession()
+  const {
+    user,
+    balances,
+    currency,
+    setCurrency,
+    openAuth,
+    openDeposit,
+    openWithdraw,
+    openProfile,
+    logout,
+    loading,
+  } = useSession()
   const [pickerOpen, setPickerOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
@@ -155,9 +166,13 @@ export function TopBar({ onMenu, onToggleChat, chatOpen }: Props) {
                     </span>
                     <ChevronDown className={cn('size-3.5 text-[#98A7B5]', pickerOpen && 'rotate-180')} />
                   </button>
-                  <Link href="/wallet" className="bz-play grid h-full place-items-center rounded-lg px-3 text-sm font-semibold text-white">
+                  <button
+                    type="button"
+                    onClick={() => openDeposit()}
+                    className="bz-play grid h-full place-items-center rounded-lg px-3 text-sm font-semibold text-white"
+                  >
                     Deposit
-                  </Link>
+                  </button>
                 </div>
                 {pickerOpen && (
                   <>
@@ -223,7 +238,6 @@ export function TopBar({ onMenu, onToggleChat, chatOpen }: Props) {
                         {(
                           [
                             { href: '/wallet', label: 'Wallet', Icon: Wallet },
-                            { href: '/wallet/withdraw', label: 'Withdraw', Icon: ArrowUpFromLine },
                             { href: '/wallet#transactions', label: 'Transactions', Icon: Receipt },
                             { href: '/bets', label: 'Bet History', Icon: Clock3 },
                             { href: '/vip', label: 'VIP Club', Icon: Crown },
@@ -240,6 +254,17 @@ export function TopBar({ onMenu, onToggleChat, chatOpen }: Props) {
                             {label}
                           </Link>
                         ))}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMenuOpen(false)
+                            openWithdraw()
+                          }}
+                          className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-sm text-[#98A7B5] transition-colors hover:bg-[#283548] hover:text-white"
+                        >
+                          <ArrowUpFromLine className="size-4 shrink-0 opacity-80" aria-hidden />
+                          Withdraw
+                        </button>
                         <button
                           type="button"
                           onClick={() => {

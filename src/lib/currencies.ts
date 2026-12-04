@@ -16,13 +16,20 @@ export interface Currency {
   faucet: number // demo top-up amount, in whole units
 }
 
+/**
+ * Playable balances for Accepted Networks (EVM + Tron).
+ * ETH covers Ethereum / Arbitrum / Optimism / Base / Linea.
+ */
 export const CURRENCIES: Currency[] = [
-  { code: 'BTC', name: 'Bitcoin', symbol: '₿', displayDecimals: 8, usdRate: 68000, color: '#f7931a', faucet: 0.0005 },
   { code: 'ETH', name: 'Ethereum', symbol: 'Ξ', displayDecimals: 6, usdRate: 3400, color: '#627eea', faucet: 0.01 },
+  { code: 'BNB', name: 'BNB', symbol: 'B', displayDecimals: 4, usdRate: 580, color: '#f3ba2f', faucet: 0.05 },
+  { code: 'MATIC', name: 'Polygon', symbol: '◆', displayDecimals: 4, usdRate: 0.45, color: '#8247e5', faucet: 20 },
+  { code: 'AVAX', name: 'Avalanche', symbol: 'A', displayDecimals: 4, usdRate: 35, color: '#e84142', faucet: 0.5 },
+  { code: 'FTM', name: 'Fantom', symbol: 'F', displayDecimals: 4, usdRate: 0.7, color: '#1969ff', faucet: 50 },
+  { code: 'CRO', name: 'Cronos', symbol: 'C', displayDecimals: 4, usdRate: 0.12, color: '#002d74', faucet: 100 },
+  { code: 'TRX', name: 'Tron', symbol: 'T', displayDecimals: 4, usdRate: 0.12, color: '#ff0013', faucet: 200 },
   { code: 'USDT', name: 'Tether', symbol: '₮', displayDecimals: 2, usdRate: 1, color: '#26a17b', faucet: 50 },
-  { code: 'SOL', name: 'Solana', symbol: '◎', displayDecimals: 4, usdRate: 155, color: '#14f195', faucet: 0.25 },
-  { code: 'LTC', name: 'Litecoin', symbol: 'Ł', displayDecimals: 6, usdRate: 85, color: '#a5a8a9', faucet: 0.5 },
-  { code: 'DOGE', name: 'Dogecoin', symbol: 'Ð', displayDecimals: 2, usdRate: 0.14, color: '#c2a633', faucet: 250 },
+  { code: 'USDC', name: 'USD Coin', symbol: '$', displayDecimals: 2, usdRate: 1, color: '#2775ca', faucet: 50 },
 ]
 
 export const CURRENCY_CODES = CURRENCIES.map((c) => c.code)

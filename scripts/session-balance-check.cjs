@@ -5,8 +5,8 @@ vm.runInNewContext(code,{exports:exportsObject,fetch:()=>new Promise(resolve=>re
 const respond=(index,balances)=>requests[index]({ok:true,json:async()=>({user:{id:'test'},balances})});
 (async()=>{
  state.setBalance('USDT','100');
- const first=state.refresh();state.setBalance('USDT','120');respond(0,{USDT:'100',BTC:'0.5'});await first;
- assert.equal(state.balances.USDT,'120');assert.equal(state.balances.BTC,'0.5');
+ const first=state.refresh();state.setBalance('USDT','120');respond(0,{USDT:'100',ETH:'0.5'});await first;
+ assert.equal(state.balances.USDT,'120');assert.equal(state.balances.ETH,'0.5');
  const old=state.refresh(),fresh=state.refresh();respond(2,{USDT:'119'});await fresh;respond(1,{USDT:'120'});await old;assert.equal(state.balances.USDT,'119');
  const duringBet=state.refresh();state.setBalance('USDT','118');respond(3,{USDT:'119'});await duringBet;assert.equal(state.balances.USDT,'118');
  console.log('Balance checks passed: cash-out credit, subsequent bet debit, independent currencies, and out-of-order refreshes.');

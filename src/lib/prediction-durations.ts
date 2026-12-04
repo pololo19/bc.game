@@ -34,7 +34,7 @@ export function isPredictionDuration(sec: number): sec is PredictionDurationSec 
   return PREDICTION_DURATIONS.some((d) => d.sec === sec)
 }
 
-/** DB + in-memory room id, e.g. `BTC:5`. */
+/** DB + in-memory room id, e.g. `ETH:5`. */
 export function roomKey(symbol: string, durationSec: number): string {
   return `${symbol}:${durationSec}`
 }

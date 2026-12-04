@@ -33,7 +33,7 @@ interface Props {
   className?: string
 }
 
-/** Quiet-market floor — tight enough that small BTC ticks still breathe. */
+/** Quiet-market floor — tight enough that small ETH ticks still breathe. */
 const MIN_HALF_BAND = 0.00012
 /** Headroom above the hottest print so the tip never kisses the rim. */
 const BAND_PAD = 1.28

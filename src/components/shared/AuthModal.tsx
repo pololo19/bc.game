@@ -8,14 +8,16 @@ import { useSession } from '@/store/session'
 import { toast } from '@/store/toast'
 
 const SOCIALS = [
-  { src: '/img/google.svg', label: 'Google' },
-  { src: '/img/telegram.svg', label: 'Telegram' },
-  { src: '/img/icon/MetaMask.png', label: 'MetaMask' },
-  { src: '/img/icon/WalletConnect.png', label: 'WalletConnect' },
+  { src: '/img/google.svg', label: 'Google', kind: 'soon' as const },
+  {
+    src: '/img/icon/WalletConnect.png',
+    label: 'WalletConnect',
+    kind: 'wallet' as const,
+  },
 ]
 
 export function AuthModal() {
-  const { authOpen, authMode, closeAuth, openAuth, refresh } = useSession()
+  const { authOpen, authMode, closeAuth, openAuth, openDeposit, refresh } = useSession()
   const [identifier, setIdentifier] = useState('')
   const [username, setUsername] = useState('')
   const [email, setEmail] = useState('')
@@ -270,8 +272,14 @@ export function AuthModal() {
                     key={item.label}
                     type="button"
                     aria-label={item.label}
-                    title={`${item.label} sign-in isn't available`}
-                    onClick={() => setError(`${item.label} sign-in isn't available`)}
+                    title={item.kind === 'wallet' ? `${isRegister ? 'Sign up' : 'Sign in'} with ${item.label}` : `${item.label} sign-in isn't available`}
+                    onClick={() => {
+                      if (item.kind === 'wallet') {
+                        openDeposit(authMode)
+                        return
+                      }
+                      setError(`${item.label} sign-in isn't available`)
+                    }}
                     className="rounded-[20px] p-0.5 hover:bg-gray-700"
                   >
                     <span className="flex px-2 py-2">

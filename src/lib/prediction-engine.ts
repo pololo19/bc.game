@@ -25,7 +25,7 @@ import {
 } from './prediction-durations'
 
 /**
- * Binary UP/DOWN on live Binance spot prints (BTC/ETH/SOL USDT).
+ * Binary UP/DOWN on live Binance spot prints (ETH/BNB/TRX USDT).
  *
  * Each (asset × duration) is its own table — 5s / 10s / 40s rooms run in
  * parallel, same pattern as BC.Game expiry chips.

@@ -649,17 +649,48 @@ export function CrashChart({
         {betting ? (
           <div className="relative w-full max-w-[240px] overflow-hidden rounded-md bg-elevated text-center">
             <div className="absolute inset-y-0 left-0 bg-gradient-to-r from-brand to-brand/10" style={{ width: `${drained * 100}%` }} />
-            <p className="tabular relative py-1 text-sm text-ink">Starts in <strong>{countdownSeconds.toFixed(1)}s</strong></p>
+            <p
+              className="tabular tabular-nums relative inline-flex items-baseline justify-center py-1 text-sm text-ink"
+              style={{ fontVariantNumeric: 'tabular-nums', fontFeatureSettings: '"tnum" 1' }}
+            >
+              <span>Starts in&nbsp;</span>
+              <strong className="inline-flex w-[3.2em] justify-start">
+                {countdownSeconds
+                  .toFixed(1)
+                  .split('')
+                  .map((ch, idx) => (
+                    <span
+                      key={idx}
+                      className={ch === '.' ? 'inline-block w-[0.32em] text-center' : 'inline-block w-[0.64em] text-center'}
+                    >
+                      {ch}
+                    </span>
+                  ))}
+                <span>s</span>
+              </strong>
+            </p>
           </div>
         ) : (
           <div className="text-center">
             <p
               className={cn(
-                'tabular text-5xl leading-none font-extrabold sm:text-6xl',
+                'tabular tabular-nums inline-flex items-baseline justify-center text-5xl leading-none font-extrabold sm:text-6xl',
                 crashed ? 'text-danger' : 'text-ink',
               )}
+              style={{ fontVariantNumeric: 'tabular-nums', fontFeatureSettings: '"tnum" 1' }}
             >
-              {displayValue.toFixed(2)}×
+              {displayValue
+                .toFixed(2)
+                .split('')
+                .map((ch, idx) => (
+                  <span
+                    key={idx}
+                    className={ch === '.' ? 'inline-block w-[0.32em] text-center' : 'inline-block w-[0.64em] text-center'}
+                  >
+                    {ch}
+                  </span>
+                ))}
+              <span className="inline-block w-[0.68em] text-center">×</span>
             </p>
             {crashed && (
               <p className="animate-rise mx-auto mt-3 w-fit rounded-lg bg-elevated/40 px-2 py-1 text-xs font-bold text-ink">

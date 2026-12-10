@@ -40,6 +40,8 @@ const STRIP_ROUNDS = 7
 
 /** Rounds per page in the Analysis chip board. */
 const CHIPS_PER_PAGE = 12
+const MAX_HISTORY_PAGES = 100
+const MAX_HISTORY_ROUNDS = CHIPS_PER_PAGE * MAX_HISTORY_PAGES
 
 /** The split the Analysis tab opens on, and the fallback while the input is unparseable. */
 const DEFAULT_THRESHOLD = 2
@@ -295,9 +297,42 @@ function HistoryPanel({
   rounds: CrashRound[]
 }): ReactElement | null {
   const [tab, setTab] = useState<ModalTab>('analysis')
+  const [archive, setArchive] = useState<CrashRound[] | null>(null)
   const panelRef = useRef<HTMLDivElement>(null)
   const { pos, onPointerDown, onPointerMove, onPointerUp, onPointerCancel } =
     useDraggable(panelRef)
+
+  useEffect(() => {
+    if (!open) return
+    let cancelled = false
+    void fetch('/api/crash/history', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { rounds?: CrashRound[] } | null) => {
+        if (!cancelled && Array.isArray(data?.rounds)) {
+          setArchive(data.rounds.slice(0, MAX_HISTORY_ROUNDS))
+        }
+      })
+      .catch(() => {
+        /* keep live strip fallback */
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [open])
+
+  const allRounds = useMemo(() => {
+    if (!archive || archive.length === 0) return rounds
+    const seen = new Set(rounds.map((r) => r.roundIndex))
+    const merged = [...rounds]
+    for (const r of archive) {
+      if (!seen.has(r.roundIndex)) {
+        seen.add(r.roundIndex)
+        merged.push(r)
+      }
+      if (merged.length >= MAX_HISTORY_ROUNDS) break
+    }
+    return merged
+  }, [rounds, archive])
 
   useEffect(() => {
     if (!open) return
@@ -380,7 +415,7 @@ function HistoryPanel({
           })}
         </div>
         <div role="tabpanel" aria-label={tab === 'history' ? 'History' : 'Analysis'} className="mt-3">
-          {tab === 'history' ? <HistoryTable rounds={rounds} /> : <AnalysisPanel rounds={rounds} />}
+          {tab === 'history' ? <HistoryTable rounds={allRounds} /> : <AnalysisPanel rounds={allRounds} />}
         </div>
       </div>
     </div>
@@ -665,11 +700,11 @@ function AnalysisPanel({ rounds }: { rounds: CrashRound[] }): ReactElement {
           <TrendBoard rounds={pageRounds} threshold={threshold} />
 
           <div className="flex items-center justify-between gap-2 border-t border-line-soft px-2.5 py-2">
-            <p className="tabular text-[11px] text-faint">
-              Rounds {start + 1}–{start + pageRounds.length} of {rounds.length}, newest first
+            <p className="tabular min-w-0 truncate text-[11px] text-faint">
+              {start + 1}–{start + pageRounds.length} of {rounds.length}
             </p>
             {pageCount > 1 && (
-              <div className="flex items-center gap-1">
+              <div className="flex shrink-0 items-center gap-1">
                 <button
                   type="button"
                   onClick={() => setPage(safePage - 1)}
@@ -679,7 +714,7 @@ function AnalysisPanel({ rounds }: { rounds: CrashRound[] }): ReactElement {
                 >
                   <ChevronLeft className="size-4" aria-hidden />
                 </button>
-                <span className="tabular text-[11px] text-muted">
+                <span className="tabular whitespace-nowrap px-1 text-[11px] text-muted">
                   {safePage + 1} / {pageCount}
                 </span>
                 <button

@@ -215,10 +215,13 @@ export function CrashPlayers({
     return `Exact ${heading} totals this round:\n${lines.join('\n')}\n\nUSD figure is indicative only, converted at reference rates.${roundLine}${note}`
   }, [heading, mode, totals, classicTotals, trenballTotals])
 
-  const sortedPlayers = useMemo(
-    () => sortByWager(players, (a, b) => a.username.localeCompare(b.username)),
-    [players],
-  )
+  const sortedPlayers = useMemo(() => {
+    const ordered = sortByWager(players, (a, b) => a.username.localeCompare(b.username))
+    if (!currentUsername) return ordered
+    const mine = ordered.filter((p) => p.username === currentUsername)
+    if (mine.length === 0) return ordered
+    return [...mine, ...ordered.filter((p) => p.username !== currentUsername)]
+  }, [players, currentUsername])
 
   const sortedTrenball = useMemo(
     () =>

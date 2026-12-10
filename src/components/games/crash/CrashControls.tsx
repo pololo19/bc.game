@@ -8,6 +8,7 @@ import {
   useState,
   type ReactElement,
   type ReactNode,
+  type RefObject,
 } from 'react'
 import { ChevronLeft, ChevronRight, Minus, Plus, Settings2, Eye, HelpCircle, X } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
@@ -50,6 +51,7 @@ interface Props {
   mode: Mode
   active?: boolean
   multiplier: number
+  multiplierRef?: RefObject<number>
   hasBet: boolean
   myBet: { wager: string; autoCashout: number | null; cashedOutAt: number | null } | null
   busy: boolean
@@ -258,6 +260,7 @@ export function CrashControls({
   mode,
   active = true,
   multiplier,
+  multiplierRef,
   hasBet,
   myBet,
   busy,
@@ -638,7 +641,12 @@ export function CrashControls({
       loading={busy}
       onClick={() => void onCashout()}
     >
-      Cash Out {formatMultiplier(multiplier)}
+      <LiveCashoutLabel
+        wager={myBet?.wager ?? stakeText}
+        currency={config.code}
+        fallbackMultiplier={multiplier}
+        multiplierRef={multiplierRef}
+      />
     </Button>
   ) : mode === 'auto' ? (
     <Button size="xl" variant="gold" className="h-14 w-full text-base" disabled>
@@ -1251,5 +1259,45 @@ function Toggle({
         />
       </span>
     </button>
+  )
+}
+
+/** Live Cash Out button readout: shows both expected payout and current multiplier. */
+function LiveCashoutLabel({
+  wager,
+  currency,
+  fallbackMultiplier,
+  multiplierRef,
+}: {
+  wager: string
+  currency: string
+  fallbackMultiplier: number
+  multiplierRef?: RefObject<number>
+}): ReactElement {
+  const [live, setLive] = useState(() => Math.max(1, multiplierRef?.current ?? fallbackMultiplier))
+
+  useEffect(() => {
+    if (!multiplierRef) {
+      setLive(Math.max(1, fallbackMultiplier))
+      return
+    }
+    let frame = 0
+    const tick = () => {
+      const next = Math.max(1, multiplierRef.current)
+      setLive((prev) => (Math.floor(next * 100) !== Math.floor(prev * 100) ? next : prev))
+      frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [multiplierRef, fallbackMultiplier])
+
+  const stakeMinor = parseMinor(wager) ?? 0n
+  const expected = fromMinor(payoutOf(stakeMinor, live), currency)
+
+  return (
+    <span className="tabular tabular-nums inline-flex items-baseline gap-1.5">
+      <span>Cash Out</span>
+      <span>{expected}</span>
+    </span>
   )
 }

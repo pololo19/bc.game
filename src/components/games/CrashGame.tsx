@@ -622,6 +622,7 @@ export function CrashGame(): ReactElement {
                 phase={phase}
                 multiplier={state?.multiplier ?? 1}
                 multiplierRef={serverMultiplierRef}
+                startedAt={phase === 'running' && state ? state.phaseEndsAt - skew.current : 0}
                 crashPoint={state?.crashPoint ?? null}
                 countdownMs={countdownMs}
                 cashouts={cashouts}
@@ -678,6 +679,7 @@ export function CrashGame(): ReactElement {
               mode={tab}
               active={showClassic}
               multiplier={state?.multiplier ?? 1}
+              multiplierRef={serverMultiplierRef}
               hasBet={me !== null}
               myBet={myBet}
               busy={busy}
@@ -741,6 +743,7 @@ const CrashStage = memo(function CrashStage({
   phase,
   multiplier,
   multiplierRef,
+  startedAt,
   crashPoint,
   countdownMs,
   cashouts,
@@ -750,13 +753,14 @@ const CrashStage = memo(function CrashStage({
   phase: Phase
   multiplier: number
   multiplierRef: RefObject<number>
+  startedAt: number
   crashPoint: number | null
   countdownMs: number
   cashouts: CrashCashoutLabel[]
   myCashout: CrashOwnCashout | null
   myTrenballCashouts: CrashTrenballCashout[]
 }): ReactElement {
-  const live = useLiveMultiplier(phase, multiplierRef)
+  const live = useLiveMultiplier(phase, startedAt, multiplierRef)
   return (
     <CrashChart
       phase={phase}
@@ -777,47 +781,38 @@ const CrashStage = memo(function CrashStage({
  * missed or late push therefore parks the line where the server left it instead
  * of inventing a number bets are not being settled against.
  */
-function useLiveMultiplier(phase: Phase, serverMultiplierRef: RefObject<number>): number {
+function useLiveMultiplier(
+  phase: Phase,
+  startedAt: number,
+  serverMultiplierRef: RefObject<number>,
+): number {
   const [value, setValue] = useState(1)
-  const startAt = useRef(0)
-  const serverMaxElapsed = useRef(0)
-  const lastServer = useRef(0)
 
   useEffect(() => {
     if (phase !== 'running') {
-      startAt.current = 0
-      serverMaxElapsed.current = 0
-      lastServer.current = 0
       setValue(1)
       return
     }
+    // Anchor once to the monotonic performance clock using the round's exact
+    // liftoff timestamp. Resyncing against the server's 2dp-floored multiplier
+    // tugged the clock backward every ~160ms between 1.00x and 2.00x.
+    const initialElapsed =
+      startedAt > 0
+        ? Math.max(0, Date.now() - startedAt)
+        : timeToMultiplier(Math.max(1, serverMultiplierRef.current))
+    const originPerf = performance.now() - initialElapsed
+
     let frame = 0
     const draw = () => {
-      const server = Math.max(1, serverMultiplierRef.current)
-      // Resync only when a new server tick arrives, same as before — once per
-      // snapshot, not once per frame, or the curve chases the clock.
-      if (server !== lastServer.current) {
-        lastServer.current = server
-        const serverElapsed = timeToMultiplier(server)
-        // Never extrapolate more than one tick (~80ms) ahead of the server, so
-        // the curve can never run past the true crash point during an SSE hiccup.
-        serverMaxElapsed.current = serverElapsed + 80
-        const inferredStart = performance.now() - serverElapsed
-        if (startAt.current === 0) startAt.current = inferredStart
-        else startAt.current += (inferredStart - startAt.current) * 0.25
-      }
-      const elapsed = Math.min(
-        serverMaxElapsed.current,
-        Math.max(0, performance.now() - startAt.current),
-      )
       frame = requestAnimationFrame(draw)
       if (holdPaint) return
+      const elapsed = Math.max(0, performance.now() - originPerf)
       const next = rawMultiplierAt(elapsed)
       setValue((prev) => (next > prev ? next : prev))
     }
     frame = requestAnimationFrame(draw)
     return () => cancelAnimationFrame(frame)
-  }, [phase, serverMultiplierRef])
+  }, [phase, startedAt, serverMultiplierRef])
 
   return value
 }

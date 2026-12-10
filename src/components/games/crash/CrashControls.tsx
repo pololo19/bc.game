@@ -15,7 +15,7 @@ import { Modal } from '@/components/ui/Modal'
 import { Tabs } from '@/components/ui/Tabs'
 import { HOUSE_EDGE } from '@/lib/constants'
 import { CURRENCIES, DECIMALS, fromMinor, toMinor } from '@/lib/currencies'
-import { useSession } from '@/store/session'
+import { displayedBalance, useSession } from '@/store/session'
 import { cn, formatMultiplier } from '@/lib/utils'
 
 /*
@@ -271,6 +271,7 @@ export function CrashControls({
   const user = useSession((s) => s.user)
   const balances = useSession((s) => s.balances)
   const currency = useSession((s) => s.currency)
+  const visibleBalance = useSession((s) => displayedBalance(s, s.currency))
   const openAuth = useSession((s) => s.openAuth)
 
   const config = useMemo(
@@ -673,7 +674,7 @@ export function CrashControls({
           <div className="mb-1.5 flex items-center justify-between text-xs font-medium text-muted">
             <span>Bet Amount</span>
             <span className="tabular text-faint">
-              {balances[currency] ?? '0'} {config.code}
+              {visibleBalance} {config.code}
             </span>
           </div>
           <div

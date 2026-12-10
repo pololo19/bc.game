@@ -24,6 +24,12 @@ export interface CrashPlayer {
   autoCashout: number | null
   cashedOutAt: number | null
   payout: string
+  /**
+   * True only after the payout credit has committed. The chart can show the
+   * cash-out immediately; the header must wait for this before it re-reads
+   * the wallet, or it stores the pre-credit balance and never corrects it.
+   */
+  balanceReady?: boolean
 }
 
 /**
@@ -38,6 +44,8 @@ export interface CrashTrenballBet {
   pick: TrenballPick
   payout: string
   won: boolean
+  /** True after this pick's payout has been credited. The row can show a win earlier. */
+  paid?: boolean
 }
 
 /** Round-wide stake on one pick, for the bars above the betting buttons. */
@@ -112,6 +120,9 @@ function trenballKey(userId: string, pick: TrenballPick): string {
 interface TrenballEntry extends CrashTrenballBet {
   /** Precomputed at placement so the per-tick snapshot stays cheap. */
   usdMinor: bigint
+  userId: string
+  wagerMinor: bigint
+  betId?: string
 }
 
 class CrashEngine {
@@ -120,8 +131,13 @@ class CrashEngine {
   private timer: ReturnType<typeof setInterval> | null = null
   private starting: Promise<void> | null = null
   private history: CrashHistoryRound[] = []
-  private players = new Map<string, { betId: string; userId: string } & CrashPlayer>()
+  private players = new Map<
+    string,
+    { betId: string; userId: string; wagerMinor: bigint } & CrashPlayer
+  >()
   private trenballBets = new Map<string, TrenballEntry>()
+  /** Picks already handed to a credit, so a later tick cannot pay them twice. */
+  private payingTrenball = new Set<string>()
 
   getState(): CrashState | null {
     if (!this.state) return null
@@ -137,6 +153,7 @@ class CrashEngine {
         pick: entry.pick,
         payout: entry.payout,
         won: entry.won,
+        paid: entry.paid === true,
       })
       trenballTotals[entry.pick].count++
       staked[entry.pick] += entry.usdMinor
@@ -147,7 +164,17 @@ class CrashEngine {
 
     return {
       ...this.state,
-      players: [...this.players.values()],
+      players: [...this.players.values()].map(
+        ({ username, currency, wager, autoCashout, cashedOutAt, payout, balanceReady }) => ({
+          username,
+          currency,
+          wager,
+          autoCashout,
+          cashedOutAt,
+          payout,
+          balanceReady: balanceReady === true,
+        }),
+      ),
       trenball,
       trenballTotals,
       history: this.history,
@@ -175,7 +202,7 @@ class CrashEngine {
     await this.nextRound()
     this.timer = setInterval(() => {
       void this.tick()
-    }, 100)
+    }, 50)
   }
 
   /**
@@ -263,6 +290,9 @@ class CrashEngine {
 
     this.players.clear()
     this.trenballBets.clear()
+    this.payingTrenball.clear()
+    this.currentCrashPoint = round.crashPoint
+    this.currentServerSeed = round.serverSeed
     this.state = {
       roundId: round.id,
       roundIndex: round.roundIndex,
@@ -317,19 +347,22 @@ class CrashEngine {
     const now = Date.now()
 
     if (state.phase === 'betting') {
-      this.broadcast()
+      // No per-tick broadcast here: the client counts down locally from
+      // `phaseEndsAt`, and joins/bets/crowd seats each broadcast on their own.
       if (this.pendingPlacements > 0) return
       if (now >= state.phaseEndsAt) {
-        const round = await prisma.crashRound.update({
-          where: { id: state.roundId },
-          data: { status: 'running', startedAt: new Date() },
-        })
+        const roundId = state.roundId
         state.phase = 'running'
         state.phaseEndsAt = now
-        // Kept server-side until the bust so it can't leak to a client.
-        this.currentCrashPoint = round.crashPoint
         this.runningSince = now
         this.broadcast()
+        // Persist running status in the background so liftoff has 0ms DB lag.
+        void prisma.crashRound
+          .update({
+            where: { id: roundId },
+            data: { status: 'running', startedAt: new Date(now) },
+          })
+          .catch((error) => console.error('[crash] mark running failed', error))
       }
       return
     }
@@ -345,6 +378,8 @@ class CrashEngine {
 
       state.multiplier = current
       await this.processAutoCashouts(current)
+      // Green is decided at 2x and moon at 10x, while the round is still running.
+      this.lockTrenball(current, false)
       this.broadcast()
       return
     }
@@ -355,55 +390,44 @@ class CrashEngine {
   }
 
   private currentCrashPoint = 1
+  private currentServerSeed = ''
   private runningSince = 0
 
   private async processAutoCashouts(multiplier: number) {
+    const due: Array<{ userId: string; target: number }> = []
     for (const player of this.players.values()) {
       if (player.cashedOutAt !== null) continue
       if (player.autoCashout !== null && multiplier >= player.autoCashout) {
-        await this.settle(player.userId, player.autoCashout).catch(() => {
-          // A failed auto-cashout must not stall the round for everyone else.
-        })
+        due.push({ userId: player.userId, target: player.autoCashout })
       }
     }
+    if (due.length === 0) return
+
+    // Paint the cash-out immediately, then broadcast again once the credits
+    // commit so clients re-read the wallet against the new balance.
+    const flushes = due.map(({ userId, target }) =>
+      this.settle(userId, target, { broadcast: false }).catch(() => {
+        // A failed auto-cashout must not stall the round for everyone else.
+      }),
+    )
+    this.broadcast()
+    void Promise.all(flushes).then(() => this.broadcast())
   }
 
   private async crash() {
     const state = this.state
     if (!state) return
 
-    const round = await prisma.crashRound.update({
-      where: { id: state.roundId },
-      data: { status: 'crashed', crashedAt: new Date() },
-    })
-
-    // Everyone still in loses their stake; the wager was already debited on entry.
-    // Scoped to classic — trenball bets are never "still in", they settle below.
-    const open = await prisma.crashBet.findMany({
-      where: { roundId: state.roundId, settled: false, mode: 'classic' },
-    })
-    for (const bet of open) {
-      await prisma.$transaction(async (tx) => {
-        await tx.crashBet.update({ where: { id: bet.id }, data: { settled: true, payout: 0n } })
-        await tx.bet.create({
-          data: {
-            userId: bet.userId,
-            game: 'crash',
-            currency: bet.currency,
-            wager: bet.wager,
-            payout: 0n,
-            multiplier: 0,
-            profit: -bet.wager,
-            won: false,
-            nonce: round.roundIndex,
-            state: JSON.stringify({ crashPoint: round.crashPoint, roundIndex: round.roundIndex }),
-          },
-        })
-      })
+    const round = {
+      id: state.roundId,
+      roundIndex: state.roundIndex,
+      crashPoint: this.currentCrashPoint,
+      serverSeed: this.currentServerSeed,
+      hash: state.hash,
     }
 
-    await this.settleTrenball(round)
-
+    // Reveal the bust IMMEDIATELY (0ms) so the chart stops cleanly with zero
+    // remote DB lag. Persist round status & settlements in the background.
     state.phase = 'crashed'
     state.crashPoint = round.crashPoint
     state.multiplier = round.crashPoint
@@ -415,7 +439,156 @@ class CrashEngine {
       ...this.history,
     ].slice(0, HISTORY_LIMIT)
     state.history = this.history
+    // Red and crash are decided by the bust itself. Pay them now, not after the
+    // crashed pause, and catch any green/moon bet the curve jumped over.
+    this.lockTrenball(round.crashPoint, true)
     this.broadcast()
+
+    void (async () => {
+      try {
+        await prisma.crashRound.update({
+          where: { id: round.id },
+          data: { status: 'crashed', crashedAt: new Date() },
+        })
+        await Promise.all([
+          this.settleClassicLosses(round),
+          this.settleTrenball(round),
+        ])
+        this.broadcast()
+      } catch (error) {
+        console.error('[crash] background settlement failed', error)
+      }
+    })()
+  }
+
+  /**
+   * Everyone still in loses their stake (the wager was debited on entry). One
+   * transaction, two statements, however many players are seated. Trenball bets
+   * are excluded: they settle in `settleTrenball`.
+   */
+  private async settleClassicLosses(round: { id: string; roundIndex: number; crashPoint: number }) {
+    await prisma.$transaction(async (tx) => {
+      // Lock the open rows first. A manual cashout that is mid-settlement holds
+      // its row, so it finishes before we read; a row it already claimed is no
+      // longer `settled = false` and is skipped. Without this the loss record
+      // could be written for a bet that also paid out.
+      const open = await tx.$queryRaw<
+        Array<{ id: string; userId: string; currency: string; wager: bigint }>
+      >`SELECT "id", "userId", "currency", "wager"
+        FROM "CrashBet"
+        WHERE "roundId" = ${round.id} AND "settled" = false AND "mode" = 'classic'
+        FOR UPDATE`
+      if (open.length === 0) return
+
+      await tx.crashBet.updateMany({
+        where: { id: { in: open.map((b) => b.id) }, settled: false },
+        data: { settled: true, payout: 0n },
+      })
+      await tx.bet.createMany({
+        data: open.map((bet) => ({
+          userId: bet.userId,
+          game: 'crash',
+          currency: bet.currency,
+          wager: bet.wager,
+          payout: 0n,
+          multiplier: 0,
+          profit: -bet.wager,
+          won: false,
+          nonce: round.roundIndex,
+          state: JSON.stringify({ crashPoint: round.crashPoint, roundIndex: round.roundIndex }),
+        })),
+      })
+    })
+  }
+
+  /**
+   * Pay picks that are already decided. Green locks in once the curve reaches
+   * 2x, moon at 10x, and red/crash when the bust lands on their side. The row
+   * shows the win immediately; `paid` follows the wallet credit so the header
+   * does not read the balance too early.
+   */
+  private lockTrenball(point: number, final: boolean) {
+    const state = this.state
+    if (!state) return
+    for (const [key, entry] of this.trenballBets) {
+      if (entry.won || entry.paid || this.payingTrenball.has(key)) continue
+      if (typeof entry.wagerMinor !== 'bigint' || !entry.userId) continue
+      // Red and crash are only decided by the bust. A live multiplier still
+      // under 2x does not mean red has won — the round may keep climbing.
+      if (!final && (entry.pick === 'red' || entry.pick === 'crash')) continue
+      if (!isTrenballPick(entry.pick) || !trenballWins(entry.pick, point)) continue
+      const payout = trenballPayout(entry.wagerMinor, entry.pick)
+      entry.won = true
+      entry.payout = fromMinor(payout, entry.currency)
+      this.payingTrenball.add(key)
+      void this.creditTrenball(key, entry, state.roundId, state.roundIndex)
+    }
+  }
+
+  private async creditTrenball(key: string, entry: TrenballEntry, roundId: string, roundIndex: number) {
+    if (!isTrenballPick(entry.pick)) return
+    const pick = entry.pick
+    const payout = trenballPayout(entry.wagerMinor, pick)
+    const multiplier = trenballMultiplier(pick)
+    try {
+      const credited = await prisma.$transaction(async (tx) => {
+        const claimed = await tx.crashBet.updateMany({
+          where: {
+            ...(entry.betId ? { id: entry.betId } : { roundId, userId: entry.userId, mode: 'trenball', pick }),
+            settled: false,
+          },
+          data: { settled: true, payout, cashedOutAt: multiplier },
+        })
+        if (claimed.count === 0) return false
+        const rowId = entry.betId
+        await credit(tx, entry.userId, entry.currency, payout, 'payout', rowId)
+        await tx.bet.create({
+          data: {
+            userId: entry.userId,
+            game: 'trenball',
+            currency: entry.currency,
+            wager: entry.wagerMinor,
+            payout,
+            multiplier,
+            profit: payout - entry.wagerMinor,
+            won: true,
+            nonce: roundIndex,
+            state: JSON.stringify({ pick, roundIndex, early: true }),
+          },
+        })
+        return true
+      })
+      if (!credited) {
+        // The row was already settled, or the claim lost a race. Leave `paid`
+        // false so a later settlement can still tell the header to re-read.
+        this.payingTrenball.delete(key)
+        if (entry.paid !== true) {
+          entry.won = false
+          entry.payout = '0'
+        }
+        return
+      }
+      entry.won = true
+      entry.payout = fromMinor(payout, entry.currency)
+      entry.paid = true
+      this.broadcast()
+      publish('bets', {
+        id: entry.betId ?? key,
+        username: entry.username,
+        game: 'trenball',
+        currency: entry.currency,
+        wager: entry.wager,
+        multiplier,
+        payout: entry.payout,
+        profit: fromMinor(payout - entry.wagerMinor, entry.currency),
+        won: true,
+        at: Date.now(),
+      })
+    } catch (error) {
+      this.payingTrenball.delete(key)
+      entry.won = entry.paid === true
+      console.error('[crash] trenball early credit failed', key, error)
+    }
   }
 
   /**
@@ -454,13 +627,14 @@ class CrashEngine {
       const multiplier = trenballMultiplier(pick)
       const payout = won ? trenballPayout(bet.wager, pick) : 0n
 
+      let credited = false
       try {
-        await prisma.$transaction(async (tx) => {
+        credited = await prisma.$transaction(async (tx) => {
           const claimed = await tx.crashBet.updateMany({
             where: { id: bet.id, settled: false },
             data: { settled: true, payout, cashedOutAt: won ? multiplier : null },
           })
-          if (claimed.count === 0) return
+          if (claimed.count === 0) return false
           if (payout > 0n) await credit(tx, bet.userId, bet.currency, payout, 'payout', bet.id)
           await tx.bet.create({
             data: {
@@ -480,6 +654,7 @@ class CrashEngine {
               }),
             },
           })
+          return true
         })
       } catch (error) {
         // One bad row must not strand the rest of the table's settlement.
@@ -491,6 +666,9 @@ class CrashEngine {
       if (entry) {
         entry.won = won
         entry.payout = fromMinor(payout, bet.currency)
+        // Only a credit that actually committed may flip `paid`. A lost claim
+        // means the early payout already owns the row, and it will broadcast.
+        if (won && credited) entry.paid = true
       }
 
       if (won) {
@@ -569,9 +747,13 @@ class CrashEngine {
       currency: params.currency,
       wager: fromMinor(params.wager, params.currency),
       usdMinor: toUsdMinor(params.wager, params.currency),
+      userId: params.userId,
+      wagerMinor: params.wager,
+      betId: bet.id,
       pick: params.pick,
       payout: '0',
       won: false,
+      paid: false,
     })
     this.broadcast()
 
@@ -621,12 +803,14 @@ class CrashEngine {
     this.players.set(params.userId, {
       betId: bet.id,
       userId: params.userId,
+      wagerMinor: params.wager,
       username: params.username,
       currency: params.currency,
       wager: fromMinor(params.wager, params.currency),
       autoCashout: params.autoCashout,
       cashedOutAt: null,
       payout: '0',
+      balanceReady: false,
     })
     this.broadcast()
     return bet.id
@@ -640,27 +824,187 @@ class CrashEngine {
     return this.settle(userId, state.multiplier)
   }
 
-  private async settle(userId: string, multiplier: number) {
+  /**
+   * Seat many demo players in one shot. Uses a bulk `createMany` (no per-seat
+   * debit round-trips) so a remote DB can still fill 50+ names before liftoff.
+   */
+  async placeCrowd(
+    seats: Array<{
+      userId: string
+      username: string
+      currency: string
+      wager: bigint
+      autoCashout: number | null
+    }>,
+    trenballSeats: Array<{
+      userId: string
+      username: string
+      currency: string
+      wager: bigint
+      pick: TrenballPick
+    }> = [],
+  ): Promise<{ seated: number; skipped: number; trenballSeated: number; roundId: string }> {
+    await this.ensureRunning()
+    const state = this.state
+    if (!state) throw new CrashError('Round not ready')
+    if (state.phase !== 'betting') throw new CrashError('Betting is closed for this round')
+
+    const open = seats.filter((seat) => !this.players.has(seat.userId) && seat.wager > 0n)
+    // A classic-only fill (older callers, or a pool too small to split) still
+    // has to show on the Trenball board. The same user may hold both: the
+    // unique key is (round, user, mode, pick), not the user alone.
+    const suppliedTrenball =
+      trenballSeats.length > 0
+        ? trenballSeats
+        : seats.map((seat, index) => ({
+            userId: seat.userId,
+            username: seat.username,
+            currency: seat.currency,
+            wager: seat.wager,
+            pick: TRENBALL_PICKS[index % TRENBALL_PICKS.length],
+          }))
+    const openTrenball = suppliedTrenball.filter(
+      (seat) => !this.trenballBets.has(trenballKey(seat.userId, seat.pick)) && seat.wager > 0n,
+    )
+    if (open.length === 0 && openTrenball.length === 0) {
+      return {
+        seated: 0,
+        skipped: seats.length,
+        trenballSeated: 0,
+        roundId: state.roundId,
+      }
+    }
+
+    state.phaseEndsAt = Math.max(state.phaseEndsAt, Date.now() + 10_000)
+    this.pendingPlacements += 1
+    try {
+      let createdCount = 0
+      if (open.length > 0) {
+        await prisma.crashBet.createMany({
+          data: open.map((seat) => ({
+            roundId: state.roundId,
+            userId: seat.userId,
+            currency: seat.currency,
+            wager: seat.wager,
+            autoCashout: seat.autoCashout,
+          })),
+          skipDuplicates: true,
+        })
+
+        const created = await prisma.crashBet.findMany({
+          where: {
+            roundId: state.roundId,
+            userId: { in: open.map((s) => s.userId) },
+            mode: 'classic',
+            settled: false,
+          },
+          select: { id: true, userId: true, currency: true, wager: true, autoCashout: true },
+        })
+        createdCount = created.length
+
+        const byUser = new Map(open.map((s) => [s.userId, s]))
+        for (const bet of created) {
+          if (this.players.has(bet.userId)) continue
+          const meta = byUser.get(bet.userId)
+          this.players.set(bet.userId, {
+            betId: bet.id,
+            userId: bet.userId,
+            wagerMinor: bet.wager,
+            username: meta?.username ?? 'player',
+            currency: bet.currency,
+            wager: fromMinor(bet.wager, bet.currency),
+            autoCashout: bet.autoCashout,
+            cashedOutAt: null,
+            payout: '0',
+            balanceReady: false,
+          })
+        }
+      }
+
+      if (openTrenball.length > 0) {
+        await prisma.crashBet.createMany({
+          data: openTrenball.map((seat) => ({
+            roundId: state.roundId,
+            userId: seat.userId,
+            currency: seat.currency,
+            wager: seat.wager,
+            mode: 'trenball',
+            pick: seat.pick,
+          })),
+          skipDuplicates: true,
+        })
+
+        for (const seat of openTrenball) {
+          const key = trenballKey(seat.userId, seat.pick)
+          if (this.trenballBets.has(key)) continue
+          this.trenballBets.set(key, {
+            username: seat.username,
+            currency: seat.currency,
+            wager: fromMinor(seat.wager, seat.currency),
+            usdMinor: toUsdMinor(seat.wager, seat.currency),
+            userId: seat.userId,
+            wagerMinor: seat.wager,
+            pick: seat.pick,
+            payout: '0',
+            won: false,
+            paid: false,
+          })
+        }
+      }
+
+      this.broadcast()
+      return {
+        seated: this.players.size,
+        skipped: seats.length - createdCount,
+        trenballSeated: this.trenballBets.size,
+        roundId: state.roundId,
+      }
+    } finally {
+      this.pendingPlacements -= 1
+    }
+  }
+
+  private async settle(userId: string, multiplier: number, opts: { broadcast?: boolean } = {}) {
     const state = this.state
     if (!state) throw new CrashError('Round not ready')
     const player = this.players.get(userId)
     if (!player) throw new CrashError('You have no bet this round')
     if (player.cashedOutAt !== null) throw new CrashError('Already cashed out')
 
-    // Claim the cashout in memory first so a double-click can't settle twice.
-    player.cashedOutAt = multiplier
-
-    const wagerMinor = await prisma.crashBet
-      .findUniqueOrThrow({ where: { id: player.betId }, select: { wager: true } })
-      .then((b) => b.wager)
+    // Claim the cashout and compute payout synchronously in memory so the UI
+    // updates in 0ms without waiting on a remote DB read or write.
+    const wagerMinor = player.wagerMinor
     const payout = (wagerMinor * BigInt(Math.round(multiplier * 100))) / 100n
+    const payoutDisplay = fromMinor(payout, player.currency)
+    const roundIndex = state.roundIndex
 
+    player.cashedOutAt = multiplier
+    player.payout = payoutDisplay
+    player.balanceReady = false
+    if (opts.broadcast !== false) this.broadcast()
+
+    publish('bets', {
+      id: player.betId,
+      username: player.username,
+      game: 'crash',
+      currency: player.currency,
+      wager: player.wager,
+      multiplier,
+      payout: payoutDisplay,
+      profit: fromMinor(payout - wagerMinor, player.currency),
+      won: true,
+      at: Date.now(),
+    })
+
+    // The chart already shows the cash-out. The HTTP response and the header
+    // must not run until this credit commits — reading the wallet before that
+    // stores the pre-payout balance and the version guard keeps it there.
     await prisma.$transaction(async (tx) => {
       const claimed = await tx.crashBet.updateMany({
         where: { id: player.betId, settled: false },
         data: { settled: true, cashedOutAt: multiplier, payout },
       })
-      if (claimed.count === 0) throw new CrashError('Already settled')
+      if (claimed.count === 0) return
 
       await credit(tx, userId, player.currency, payout, 'payout', player.betId)
       await tx.bet.create({
@@ -673,31 +1017,17 @@ class CrashEngine {
           multiplier,
           profit: payout - wagerMinor,
           won: true,
-          nonce: state.roundIndex,
-          state: JSON.stringify({ cashedOutAt: multiplier, roundIndex: state.roundIndex }),
+          nonce: roundIndex,
+          state: JSON.stringify({ cashedOutAt: multiplier, roundIndex }),
         },
       })
     })
-
-    player.payout = fromMinor(payout, player.currency)
-    this.broadcast()
-
-    publish('bets', {
-      id: player.betId,
-      username: player.username,
-      game: 'crash',
-      currency: player.currency,
-      wager: player.wager,
-      multiplier,
-      payout: player.payout,
-      profit: fromMinor(payout - wagerMinor, player.currency),
-      won: true,
-      at: Date.now(),
-    })
+    player.balanceReady = true
+    if (opts.broadcast !== false) this.broadcast()
 
     // Currency comes back so the caller can price the toast and refresh the right
     // balance without having to guess which coin the round was staked in.
-    return { multiplier, payout: player.payout, currency: player.currency }
+    return { multiplier, payout: payoutDisplay, currency: player.currency }
   }
 
   private broadcast() {
@@ -711,6 +1041,21 @@ export class CrashError extends Error {
 }
 
 // One engine per process — pinned to globalThis so it survives HMR in dev and any
-// per-route module duplication in production.
+// per-route module duplication in production. Methods live on the prototype, so a
+// reload that only keeps the old object would run the previous placeCrowd forever
+// and Trenball crowd bets would never reach the board. Rebind the prototype onto
+// the live instance so the round stays up and the new methods take over.
 const globalForCrash = globalThis as unknown as { crashEngine?: CrashEngine }
-export const crashEngine = (globalForCrash.crashEngine ??= new CrashEngine())
+
+function attachEngine(): CrashEngine {
+  const held = globalForCrash.crashEngine
+  if (held) {
+    Object.setPrototypeOf(held, CrashEngine.prototype)
+    return held
+  }
+  const created = new CrashEngine()
+  globalForCrash.crashEngine = created
+  return created
+}
+
+export const crashEngine = attachEngine()

@@ -21,9 +21,9 @@ import {
 import { CoinIcon } from '@/components/art/Icons'
 import { GameArt } from '@/components/art/GameArt'
 import { avatarFor } from '@/lib/avatar'
-import { CURRENCIES, fromMinor, toMinor } from '@/lib/currencies'
+import { CURRENCIES } from '@/lib/currencies'
 import { GAMES } from '@/lib/games'
-import { useSession } from '@/store/session'
+import { displayedBalance, useSession } from '@/store/session'
 import { cn } from '@/lib/utils'
 interface Props {
   onMenu: () => void
@@ -32,9 +32,9 @@ interface Props {
 }
 
 export function TopBar({ onMenu, onToggleChat, chatOpen }: Props) {
+  const session = useSession()
   const {
     user,
-    balances,
     currency,
     setCurrency,
     openAuth,
@@ -43,18 +43,18 @@ export function TopBar({ onMenu, onToggleChat, chatOpen }: Props) {
     openProfile,
     logout,
     loading,
-  } = useSession()
+  } = session
   const [pickerOpen, setPickerOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [query, setQuery] = useState('')
   const balanceButton = useRef<HTMLButtonElement>(null)
-  const displayBalance = (code: string) => fromMinor(toMinor(balances[code] ?? '0'), code)
+  const displayBalance = (code: string) => displayedBalance(session, code)
   const games = GAMES.filter((game) => game.name.toLowerCase().includes(query.trim().toLowerCase()))
 
   return (
-    <header className="sticky top-0 z-20 border-b border-[#0C2442] bg-[#0E172A] shadow-[0_9px_17px_rgba(0,0,0,0.25)]">
-      <div className="mx-auto flex h-header w-full max-w-[1430px] items-center justify-between gap-3 px-3 sm:px-10">
+    <header className="sticky top-0 z-20 h-header shrink-0 border-b border-[#0C2442] bg-[#0E172A] shadow-[0_9px_17px_rgba(0,0,0,0.25)]">
+      <div className="mx-auto flex h-full w-full max-w-[1430px] items-center justify-between gap-3 px-3 sm:px-10">
         <div className="flex items-center gap-2 lg:hidden">
           <button
             type="button"
@@ -152,7 +152,7 @@ export function TopBar({ onMenu, onToggleChat, chatOpen }: Props) {
                     ref={balanceButton}
                     type="button"
                     aria-expanded={pickerOpen}
-                    aria-label={`Balance ${balances[currency] ?? '0'} ${currency}. Change currency`}
+                    aria-label={`Balance ${displayBalance(currency)} ${currency}. Change currency`}
                     onClick={() => {
                       setPickerOpen((v) => !v)
                       setMenuOpen(false)
@@ -161,7 +161,7 @@ export function TopBar({ onMenu, onToggleChat, chatOpen }: Props) {
                     className="flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-lg px-2 text-sm hover:bg-white/5"
                   >
                     <CoinIcon code={currency} className="size-4" />
-                    <span className="tabular min-w-0 flex-1 truncate text-left font-semibold text-white">
+                    <span aria-live="polite" className="tabular min-w-0 flex-1 truncate text-left font-semibold text-white">
                       {displayBalance(currency)}
                     </span>
                     <ChevronDown className={cn('size-3.5 text-[#98A7B5]', pickerOpen && 'rotate-180')} />

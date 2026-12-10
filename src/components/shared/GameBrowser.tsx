@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { Search, Star, LayoutGrid, Zap, Ticket, TrendingUp, X } from 'lucide-react'
+import { Search, Star, LayoutGrid, Zap, Ticket, X } from 'lucide-react'
 import { GAMES } from '@/lib/games'
 import { GameCard } from './GameCard'
 import { cn } from '@/lib/utils'
@@ -32,6 +32,6 @@ export function GameBrowser() {
       {games.map(game=><div key={game.slug} className="relative"><GameCard {...game} /><button type="button" aria-label={(favorites.includes(game.slug)?'Remove ':'Add ')+game.name+(favorites.includes(game.slug)?' from favorites':' to favorites')} aria-pressed={favorites.includes(game.slug)} onClick={()=>toggleFavorite(game.slug)} className="absolute right-2 top-2 grid size-8 place-items-center rounded-lg bg-black/35 text-white backdrop-blur-sm hover:bg-black/60 focus-visible:outline-2 focus-visible:outline-brand"><Star className={cn('size-4',favorites.includes(game.slug)&&'fill-gold text-gold')} /></button></div>)}
     </div>
     {games.length === 0 && <div className="rounded-xl border border-line py-10 text-center"><Search className="mx-auto mb-3 size-6 text-muted" /><p className="text-sm font-semibold">{query ? 'No matching games' : 'Your favorites will appear here'}</p><p className="mt-1 text-xs text-muted">{query ? 'Try a different name or clear the search.' : 'Tap the star on any game to save it.'}</p><button type="button" onClick={()=>{setFilter('all');setQuery('')}} className="mt-4 text-sm font-semibold text-brand">Browse all games</button></div>}
-    <div className="grid grid-cols-3 gap-2">{[{href:'/sports',label:'Sports',icon:Goal},{href:'/predictions',label:'Predictions',icon:TrendingUp},{href:'/lottery',label:'Lottery',icon:Ticket}].map(({href,label,icon:Icon})=><Link key={href} href={href} className="flex items-center justify-center gap-2 rounded-lg bg-panel py-3 text-xs font-semibold text-muted hover:bg-elevated hover:text-ink sm:text-sm"><Icon className="size-4 text-brand" />{label}</Link>)}</div>
+    <div className="grid grid-cols-2 gap-2">{[{href:'/lottery',label:'Lottery',icon:Ticket}].map(({href,label,icon:Icon})=><Link key={href} href={href} className="flex items-center justify-center gap-2 rounded-lg bg-panel py-3 text-xs font-semibold text-muted hover:bg-elevated hover:text-ink sm:text-sm"><Icon className="size-4 text-brand" />{label}</Link>)}</div>
   </section>
 }

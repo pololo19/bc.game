@@ -2,7 +2,6 @@
 
 import {
   useEffect,
-  useId,
   useMemo,
   useRef,
   useState,
@@ -44,6 +43,16 @@ export interface CrashOwnCashout {
   currency?: string | null
 }
 
+export interface CrashTrenballCashout {
+  pick: 'crash' | 'red' | 'green' | 'moon'
+  /** Multiplier on the curve where the pin sits (2.00 for green, 10.00 for moon, crashPoint for bear). */
+  atMultiplier: number
+  /** Display payout multiplier (e.g. "2.00", "10.00", "1.96", "49.99"). */
+  displayMultiplier: string
+  payout?: string | null
+  currency?: string | null
+}
+
 interface CrashChartProps {
   phase: 'betting' | 'running' | 'crashed'
   multiplier: number
@@ -56,6 +65,8 @@ interface CrashChartProps {
   cashouts?: CrashCashoutLabel[]
   /** The viewer's own cash-out, marked on the curve. Null until they take one. */
   myCashout?: CrashOwnCashout | null
+  /** The viewer's Trenball cash-out / win points on this round. */
+  myTrenballCashouts?: CrashTrenballCashout[]
 }
 
 /**
@@ -251,6 +262,41 @@ const CASHOUT_LABEL_CSS = [
 
 /** Nothing to draw — a module-level constant so the memo dep stays stable. */
 const NO_CASHOUTS: CrashCashoutLabel[] = []
+const NO_TRENBALL_CASHOUTS: CrashTrenballCashout[] = []
+
+const TRENBALL_PIN_STYLE: Record<
+  CrashTrenballCashout['pick'],
+  { color: string; label: string; border: string; text: string; shadow: string }
+> = {
+  green: {
+    color: '#20df83',
+    label: 'GREEN',
+    border: 'border-[#20df83]/55',
+    text: 'text-[#20df83]',
+    shadow: 'shadow-[0_6px_20px_-4px_rgba(32,223,131,0.45)]',
+  },
+  moon: {
+    color: '#f6c945',
+    label: 'MOON',
+    border: 'border-[#f6c945]/55',
+    text: 'text-[#f6c945]',
+    shadow: 'shadow-[0_6px_20px_-4px_rgba(246,201,69,0.45)]',
+  },
+  red: {
+    color: '#ff5c5c',
+    label: 'RED',
+    border: 'border-[#ff5c5c]/55',
+    text: 'text-[#ff5c5c]',
+    shadow: 'shadow-[0_6px_20px_-4px_rgba(255,92,92,0.45)]',
+  },
+  crash: {
+    color: '#ff9a3d',
+    label: 'CRASH',
+    border: 'border-[#ff9a3d]/55',
+    text: 'text-[#ff9a3d]',
+    shadow: 'shadow-[0_6px_20px_-4px_rgba(255,154,61,0.45)]',
+  },
+}
 
 interface PlacedLabel {
   id: string
@@ -270,10 +316,10 @@ export function CrashChart({
   countdownMs,
   cashouts = NO_CASHOUTS,
   myCashout = null,
+  myTrenballCashouts = NO_TRENBALL_CASHOUTS,
 }: CrashChartProps): ReactElement {
   const containerRef = useRef<HTMLDivElement>(null)
   const { w, h } = useMeasuredSize(containerRef)
-  const gradientId = useId()
 
   const crashed = phase === 'crashed'
   const betting = phase === 'betting'
@@ -378,6 +424,25 @@ export function CrashChart({
     }
   }, [myCashout, plot, x0, x1])
 
+  const trenballMarkers = useMemo(() => {
+    if (myTrenballCashouts.length === 0) return []
+    return myTrenballCashouts
+      .filter((entry) => value >= entry.atMultiplier)
+      .map((entry, idx) => {
+        const m = Math.max(1, entry.atMultiplier)
+        const x = plot.sx(timeToMultiplier(m))
+        const y = plot.sy(m)
+        return {
+          ...entry,
+          x,
+          y,
+          badgeX: Math.min(Math.max(x, x0 + 48), x1 - 48),
+          stackOffset: idx * 28,
+          style: TRENBALL_PIN_STYLE[entry.pick],
+        }
+      })
+  }, [myTrenballCashouts, plot, value, x0, x1])
+
   const countdownSeconds = Math.max(0, countdownMs) / 1000
   const drained = Math.max(0, Math.min(1, countdownMs / CRASH_BETTING_MS))
 
@@ -402,20 +467,6 @@ export function CrashChart({
           betting && 'text-faint',
         )}
       >
-        <defs>
-          {/* currentColor resolves against the <svg>, so one gradient serves
-              both the running (brand) and crashed (danger) palettes. */}
-          <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="currentColor" stopOpacity={0.20} />
-            <stop offset="100%" stopColor="currentColor" stopOpacity={0.01} />
-          </linearGradient>
-          <linearGradient id={`${gradientId}-line`} x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="var(--color-ink)" />
-            <stop offset="55%" stopColor="currentColor" />
-            <stop offset="100%" stopColor="currentColor" />
-          </linearGradient>
-        </defs>
-
         {/* Y gridlines + multiplier labels */}
         {plot.yTicks.map((tick) => {
           const y = plot.sy(tick)
@@ -467,13 +518,26 @@ export function CrashChart({
 
         {!betting && (
           <g>
-            
-            <path d={plot.area} fill={`url(#${gradientId})`} />
+            {/* Direct RGBA fill & stroke (no SVG url(#...) gradient) so Chromium
+                can never drop the curve on route transitions or shallow angles. */}
+            <path
+              d={plot.area}
+              fill={crashed ? 'rgba(236, 57, 113, 0.14)' : 'rgba(0, 186, 230, 0.14)'}
+            />
             <path
               d={plot.line}
               fill="none"
-              stroke={`url(#${gradientId}-line)`}
-              strokeWidth={4}
+              stroke={crashed ? 'rgba(236, 57, 113, 0.28)' : 'rgba(0, 186, 230, 0.28)'}
+              strokeWidth={10}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              vectorEffect="non-scaling-stroke"
+            />
+            <path
+              d={plot.line}
+              fill="none"
+              stroke={crashed ? '#ec3971' : '#00bae6'}
+              strokeWidth={3.5}
               strokeLinecap="round"
               strokeLinejoin="round"
               vectorEffect="non-scaling-stroke"
@@ -487,25 +551,71 @@ export function CrashChart({
             */}
             {marker && (
               <g>
-                <circle cx={marker.x} cy={marker.y} r={10} fill="var(--color-brand)" opacity={0.16} />
+                {/* Vertical guide line from cash-out point to 1x baseline */}
+                <line
+                  x1={marker.x}
+                  y1={marker.y}
+                  x2={marker.x}
+                  y2={y1}
+                  stroke="#20df83"
+                  strokeWidth={1.25}
+                  strokeDasharray="3 4"
+                  opacity={0.45}
+                />
+                {/* Outer emerald halo */}
+                <circle cx={marker.x} cy={marker.y} r={14} fill="#20df83" opacity={0.14} />
+                <circle cx={marker.x} cy={marker.y} r={8.5} fill="#20df83" opacity={0.28} />
+                {/* Crisp cash-out dot */}
                 <circle
                   cx={marker.x}
                   cy={marker.y}
-                  r={4}
-                  fill="var(--color-brand)"
-                  stroke="var(--color-panel)"
+                  r={4.5}
+                  fill="#20df83"
+                  stroke="#ffffff"
                   strokeWidth={2}
                 />
               </g>
             )}
 
+            {trenballMarkers.map((tm) => (
+              <g key={`tb-${tm.pick}`}>
+                <line
+                  x1={tm.x}
+                  y1={tm.y}
+                  x2={tm.x}
+                  y2={y1}
+                  stroke={tm.style.color}
+                  strokeWidth={1.25}
+                  strokeDasharray="3 4"
+                  opacity={0.45}
+                />
+                <circle cx={tm.x} cy={tm.y} r={14} fill={tm.style.color} opacity={0.14} />
+                <circle cx={tm.x} cy={tm.y} r={8.5} fill={tm.style.color} opacity={0.28} />
+                <circle
+                  cx={tm.x}
+                  cy={tm.y}
+                  r={4.5}
+                  fill={tm.style.color}
+                  stroke="#ffffff"
+                  strokeWidth={2}
+                />
+              </g>
+            ))}
+
+            <circle
+              cx={plot.headX}
+              cy={plot.headY}
+              r={13}
+              fill={crashed ? '#ec3971' : '#00bae6'}
+              opacity={0.22}
+            />
             <circle
               cx={plot.headX}
               cy={plot.headY}
               r={6}
-              fill="currentColor"
-              stroke="var(--color-panel)"
-              strokeWidth={1.5}
+              fill={crashed ? '#ec3971' : '#00bae6'}
+              stroke="#ffffff"
+              strokeWidth={1.75}
             />
           </g>
         )}
@@ -531,20 +641,6 @@ export function CrashChart({
               {label.text}
             </span>
           ))}
-        </div>
-      )}
-
-      {/* The marker's badge. A DOM overlay for the same reason the falling
-          labels are one: `white-space: nowrap` on a proportional font, and no
-          SVG text metrics to fight. Sits above the dot, centred on it. */}
-      {marker && !betting && (
-        <div className="pointer-events-none absolute inset-0" aria-hidden="true">
-          <span
-            className="tabular absolute -translate-x-1/2 -translate-y-[190%] rounded-md border border-brand/30 bg-panel/90 px-1.5 py-0.5 text-[10px] leading-none font-bold whitespace-nowrap text-brand"
-            style={{ left: `${marker.badgeX.toFixed(2)}px`, top: `${marker.y.toFixed(2)}px` }}
-          >
-            {marker.label}
-          </span>
         </div>
       )}
 

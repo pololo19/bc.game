@@ -40,16 +40,12 @@ export async function debit(
   refId?: string,
 ): Promise<bigint> {
   assertAmount(amount)
-  const updated = await tx.balance.updateMany({
+  const [balance] = await tx.balance.updateManyAndReturn({
     where: { userId, currency, amount: { gte: amount } },
     data: { amount: { decrement: amount } },
-  })
-  if (updated.count === 0) throw new InsufficientFunds(currency)
-
-  const balance = await tx.balance.findUniqueOrThrow({
-    where: { userId_currency: { userId, currency } },
     select: { amount: true },
   })
+  if (!balance) throw new InsufficientFunds(currency)
   await tx.transaction.create({
     data: { userId, currency, amount: -amount, type, refId, balanceAfter: balance.amount },
   })
@@ -80,10 +76,12 @@ export async function credit(
 
 /** Record turnover against the user's lifetime wager, normalised to USD. */
 export async function trackWager(tx: Tx, userId: string, currency: string, amount: bigint) {
-  await tx.user.update({
+  const { wagered } = await tx.user.update({
     where: { id: userId },
     data: { wagered: { increment: toUsdMinor(amount, currency) } },
+    select: { wagered: true },
   })
+  return wagered
 }
 
 export async function getBalances(userId: string): Promise<Record<string, bigint>> {

@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import {
   ChevronDown,
   HeartHandshake,
@@ -10,7 +10,6 @@ import {
   Menu,
   ShieldCheck,
   Ticket,
-  TrendingUp,
   Wallet,
   X,
 } from 'lucide-react'
@@ -47,12 +46,31 @@ function within(pathname: string, href: string): boolean {
 
 export function Sidebar({ open, onClose, collapsed, onToggleCollapse }: Props) {
   const pathname = usePathname()
+  const router = useRouter()
   const user = useSession((s) => s.user)
   const openSpin = useSession((s) => s.openSpin)
   const openAuth = useSession((s) => s.openAuth)
   const wide = useIsWide()
   const rail = collapsed && wide
   const [casinoOpen, setCasinoOpen] = useState(true)
+
+  // Warm every destination while the menu is on screen, so a click swaps the
+  // page instead of waiting on the first compile of that route.
+  useEffect(() => {
+    const hrefs = [
+      '/casino',
+      '/lottery',
+      '/vip',
+      '/wallet',
+      '/bets',
+      '/fairness',
+      '/responsible',
+      '/leaderboard',
+      '/referral',
+      ...GAMES.map((game) => `/game/${game.slug}`),
+    ]
+    for (const href of hrefs) router.prefetch(href)
+  }, [router])
 
   function launchSpin() {
     onClose()
@@ -193,7 +211,6 @@ export function Sidebar({ open, onClose, collapsed, onToggleCollapse }: Props) {
 
             <div className={group}>
               <SideLink href="/lottery" label="Lottery" pathname={pathname} onClick={onClose} icon={<Ticket className="size-5" />} />
-              <SideLink href="/predictions" label="Up & Down" pathname={pathname} onClick={onClose} icon={<TrendingUp className="size-5" />} />
             </div>
 
             <div className={group}>
@@ -237,9 +254,6 @@ export function Sidebar({ open, onClose, collapsed, onToggleCollapse }: Props) {
                 <GameIcon slug={game.slug} className="size-5" />
               </RailLink>
             ))}
-            <RailLink href="/predictions" label="Up & Down" onClick={onClose} rail={rail}>
-              <TrendingUp className="size-5" />
-            </RailLink>
             <RailLink href="/wallet" label="Wallet" onClick={onClose} rail={rail}>
               <Wallet className="size-5" />
             </RailLink>

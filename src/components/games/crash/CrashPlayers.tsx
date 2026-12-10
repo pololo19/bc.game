@@ -63,8 +63,8 @@ interface Props {
   trenball?: CrashTrenballRow[]
 }
 
-/** Rows rendered before "Show More" is pressed. */
-const COLLAPSED_ROWS = 12
+/** All rows stay in the scroller — use the panel scrollbar instead of "Show More". */
+const COLLAPSED_ROWS = Number.MAX_SAFE_INTEGER
 
 /** Stable currency ordering for the per-currency breakdown. */
 const CURRENCY_ORDER = new Map(CURRENCIES.map((c, i) => [c.code, i]))
@@ -244,8 +244,21 @@ export function CrashPlayers({
       // from the picks the board can price, so it drops out here too.
       if (isTrenballPick(bet.pick)) columns[TRENBALL_PICK_SIDE[bet.pick]].push(bet)
     }
+    // The signed-in player's own picks stay at the top of their column. Stake
+    // order is kept inside that group and among everyone else.
+    if (currentUsername) {
+      for (const side of TRENBALL_SIDES) {
+        const mine: CrashTrenballRow[] = []
+        const rest: CrashTrenballRow[] = []
+        for (const row of columns[side]) {
+          if (row.username === currentUsername) mine.push(row)
+          else rest.push(row)
+        }
+        if (mine.length > 0) columns[side] = [...mine, ...rest]
+      }
+    }
     return columns
-  }, [sortedTrenball])
+  }, [sortedTrenball, currentUsername])
 
   const visibleBySide = useMemo(
     () => ({
@@ -289,8 +302,8 @@ export function CrashPlayers({
           matters here, which is how the money is split between them.
         */}
         {mode === 'trenball' ? (
-          <div className="border-b border-line-soft p-3">
-            <div className="grid grid-cols-2 gap-2">
+          <div className="border-b border-line-soft px-3 py-3.5">
+            <div className="grid grid-cols-2 gap-3">
               {TRENBALL_SIDES.map((side) => (
                 <SideTotal
                   key={side}
@@ -330,11 +343,10 @@ export function CrashPlayers({
 
         {/*
           Table -------------------------------------------------------------
-          Capped in viewport units rather than a fixed height: this list runs
-          the length of the board beside it, so the room it should take is set
-          by the screen, not by a row count. Same idiom as CrashHistory.
+          Fixed max height + always-on thin scrollbar so a 50+ player board
+          stays scrollable beside the chart instead of stretching the page.
         */}
-        <div className="max-h-[60vh] min-h-0 overflow-y-auto lg:max-h-none lg:flex-1">
+        <div className="crash-players-scroll min-h-0 max-h-[min(28rem,55vh)] overflow-y-auto lg:max-h-[min(36rem,70vh)]">
           {mode === 'classic' ? (
             <table className="w-full text-sm">
               <caption className="sr-only">Classic bets in the current crash round</caption>
@@ -389,17 +401,8 @@ export function CrashPlayers({
                             {formatMultiplier(cashedAt)}
                           </span>
                         ) : lost ? (
-                          /* Struck-through target reads as "aimed here, never got there".
-                             An em-dash alone makes the strike invisible. */
-                          <span
-                            className="text-faint line-through decoration-danger/70"
-                            title={
-                              p.autoCashout !== null
-                                ? `Auto cash out at ${formatMultiplier(p.autoCashout)} — the round crashed first`
-                                : 'Did not cash out before the crash'
-                            }
-                          >
-                            {p.autoCashout !== null ? formatMultiplier(p.autoCashout) : '—'}
+                          <span className="text-faint" title="Did not cash out before the crash">
+                            —
                           </span>
                         ) : (
                           <span className="text-faint" title="Still in the round">
@@ -432,7 +435,7 @@ export function CrashPlayers({
               picks made you do the grouping in your head; this puts each bet
               under the half it is betting on and totals the two above.
             */
-            <div className="grid grid-cols-2 gap-2 px-3 pb-2">
+            <div className="grid grid-cols-2 gap-4 px-3 pt-1 pb-3">
               {TRENBALL_SIDES.map((side) => (
                 <SideColumn
                   key={side}
@@ -467,31 +470,35 @@ export function CrashPlayers({
 /* -------------------------------------------------------------------------- */
 
 /**
- * The feed may withhold a name. "Hidden" replaces it, but the row still highlights
- * as yours when it is yours — you already know who you are, and losing the marker
- * would make your own anonymous bet impossible to find in the list.
+ * The feed may withhold a name. "Hidden" replaces it. Your own row still uses
+ * the brighter name style so it stays easy to spot.
  */
 function PlayerName({
   username,
   anonymous,
   isMe,
+  prominent = false,
+  letters,
 }: {
   username: string
   anonymous?: boolean
   isMe: boolean
+  /** Trenball rows use the brighter body color so the name isn't washed out. */
+  prominent?: boolean
+  /** Visible characters. The full name stays on the row tooltip. */
+  letters?: number
 }): ReactElement {
+  const shown =
+    letters !== undefined && username.length > letters ? `${username.slice(0, letters)}...` : username
   return (
     <>
       {anonymous === true ? (
-        <span className="text-muted italic" title="This player bets anonymously">
+        <span className={cn('italic', prominent ? 'text-ink/80' : 'text-muted')} title="This player bets anonymously">
           {HIDDEN_NAME}
         </span>
       ) : (
-        <span className={cn(isMe ? 'font-semibold text-ink' : 'text-muted')}>{username}</span>
-      )}
-      {isMe && (
-        <span className="ml-1.5 rounded bg-brand/20 px-1 py-0.5 text-[10px] font-semibold tracking-wide text-brand uppercase">
-          You
+        <span className={cn(isMe ? 'font-semibold text-ink' : prominent ? 'font-medium text-ink' : 'text-muted')}>
+          {shown}
         </span>
       )}
     </>
@@ -512,17 +519,17 @@ function SideTotal({
   return (
     <div
       className={cn(
-        'flex items-center justify-between gap-2 rounded-lg bg-gradient-to-r px-2.5 py-1.5',
+        'flex items-center justify-between gap-2 rounded-2xl bg-gradient-to-r px-3 py-2.5',
         tone.bar,
       )}
     >
-      <span className={cn('tabular flex items-center gap-1.5 text-xs font-semibold', tone.text)}>
-        <Users className="size-3.5" aria-hidden />
+      <span className={cn('tabular flex items-center gap-1.5 text-sm font-semibold', tone.text)}>
+        <Users className="size-4" aria-hidden />
         {count}
         <span className="sr-only"> bets on the {tone.label.toLowerCase()} side</span>
       </span>
       <span
-        className={cn('tabular text-sm font-bold', tone.text)}
+        className={cn('tabular text-base font-bold tracking-tight', tone.text)}
         title={`Combined ${tone.label.toLowerCase()} stake this round, converted to USD at reference rates.`}
       >
         {formatUsd(usdMinor)}
@@ -547,17 +554,17 @@ function SideColumn({
 
   return (
     <div className="min-w-0">
-      <div className="bg-panel sticky top-0 flex items-center justify-between gap-2 py-2 text-xs text-faint">
+      <div className="bg-panel sticky top-0 z-10 flex items-center justify-between gap-3 px-2.5 pt-3 pb-2 text-sm font-medium text-muted">
         <span>Player</span>
         <span>Bet</span>
       </div>
 
       {rows.length === 0 ? (
-        <p className="py-8 text-center text-xs text-faint">
+        <p className="px-2 py-10 text-center text-sm text-faint">
           No {label.toLowerCase()} bets yet.
         </p>
       ) : (
-        <ul aria-label={`${label} bets`}>
+        <ul aria-label={`${label} bets`} className="flex flex-col gap-1">
           {rows.map((bet) => (
             /* The engine keys Trenball bets by (user, pick), so the pair is
                unique within a round even when one player backs several. */
@@ -599,27 +606,27 @@ function SideRow({
     <li
       title={`${bet.username} backed ${pick?.label ?? bet.pick} for ${bet.wager} ${bet.currency}`}
       className={cn(
-        'flex items-center justify-between gap-2 rounded-md px-1.5 py-1.5',
-        isMe ? 'bg-brand/10' : 'hover:bg-elevated/40',
+        'flex items-center justify-between gap-3 rounded-xl px-2.5 py-2',
+        isMe ? 'bg-brand/15' : 'hover:bg-elevated/50',
       )}
     >
-      <span className="flex min-w-0 items-center gap-1.5">
+      <span className="flex min-w-0 items-center gap-2">
         <span
-          className={cn('size-1.5 shrink-0 rounded-full', pick ? pick.dot : 'bg-faint')}
+          className={cn('size-2.5 shrink-0 rounded-full', pick ? pick.dot : 'bg-faint')}
           aria-hidden
         />
-        <span className="min-w-0 truncate text-xs">
-          <PlayerName username={bet.username} anonymous={bet.anonymous} isMe={isMe} />
+        <span className="min-w-0 text-sm leading-5 font-medium text-ink">
+          <PlayerName username={bet.username} anonymous={bet.anonymous} isMe={isMe} prominent letters={6} />
         </span>
         <span className="sr-only">backed {pick?.label ?? bet.pick}</span>
       </span>
 
-      <span className="tabular flex shrink-0 items-center gap-1 text-xs">
-        <CoinIcon code={bet.currency} className="size-4" />
-        <span className="sr-only">{bet.currency}</span>
-        <span className={cn('font-semibold', won ? 'text-brand' : 'text-muted')}>
+      <span className="tabular flex shrink-0 items-center gap-1.5 text-sm leading-5">
+        <span className={cn('font-semibold', won ? 'text-brand' : 'text-ink')}>
           {usd === null ? bet.wager : formatUsd(usd)}
         </span>
+        <CoinIcon code={bet.currency} className="size-[18px]" />
+        <span className="sr-only">{bet.currency}</span>
       </span>
     </li>
   )

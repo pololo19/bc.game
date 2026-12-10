@@ -42,7 +42,7 @@
    * `--spacing-*` is the namespace that feeds every size utility, so this is
    * `h-header` here and `top-header` the day something needs to hang off it.
    */
-  --spacing-header: 4.375rem;
+  --spacing-header: 3.75rem;
 }
 
 /*
@@ -181,6 +181,7 @@ body {
 
 body {
   margin: 0;
+  overflow: hidden;
 }
 
 /* Numbers in bet panels, multipliers and balances must not jitter as they tick. */
@@ -806,6 +807,57 @@ body {
   background-image: linear-gradient(180deg, rgba(0, 99, 122, 0) -4.88%, #00bae6 99.99%);
   box-shadow: inset 0 1px 2px 0 #7ce6ff;
 }
+
+#chat-emoji-picker [data-epr-part='root'] {
+  --epr-font-family: inherit;
+  --epr-dark-bg-color: #0e172a;
+  --epr-dark-picker-border-color: #28405f;
+  --epr-dark-text-color: #fff;
+  --epr-dark-highlight-color: #00bae6;
+  --epr-dark-focus-bg-color: #0c344c;
+  --epr-dark-hover-bg-color: #283548;
+  --epr-dark-hover-bg-color-reduced-opacity: #1e293b;
+  --epr-dark-category-icon-active-color: #00bae6;
+  --epr-dark-category-icon-inactive-color: #98a7b5;
+  --epr-dark-category-label-bg-color: #0e172a;
+  --epr-category-label-text-color: #b7c5d4;
+  --epr-dark-skin-tone-picker-menu-color: #1e293b;
+  --epr-dark-emoji-variation-picker-bg-color: #1e293b;
+  --epr-emoji-size: 18px;
+  --epr-emoji-padding: 5px;
+  --epr-picker-border-radius: 0.75rem;
+  --epr-header-padding: 0.625rem;
+}
+
+#chat-emoji-picker [data-epr-part='category-label'] {
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+#chat-emoji-picker [data-epr-part='category-tab'] > svg {
+  transform: scale(0.72);
+}
+
+#chat-emoji-picker [data-epr-part='viewport'] {
+  scrollbar-width: thin;
+  scrollbar-color: #334155 transparent;
+}
+
+/* Crash player board — sleek thin scrollbar that only appears when overflowing. */
+.crash-players-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.crash-players-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.crash-players-scroll::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.25);
+  border-radius: 99px;
+}
+.crash-players-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.45);
+}
+
 .bz-signup {
   background-image: linear-gradient(3deg, #005063 2.44%, #58af10 98.26%);
   box-shadow: inset 0 1px 2px 0 #7ce6ff;

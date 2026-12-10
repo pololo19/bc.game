@@ -353,7 +353,32 @@ function HistoryPanel({
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
-        <Tabs options={TAB_OPTIONS} value={tab} onChange={setTab} size="sm" label="Round history views" className="bg-elevated/40 p-0.5" />
+        <div
+          role="tablist"
+          aria-label="Round history views"
+          className="grid grid-cols-2 gap-1 rounded-xl border border-line-soft bg-canvas/70 p-1"
+        >
+          {TAB_OPTIONS.map((option) => {
+            const active = tab === option.value
+            return (
+              <button
+                key={option.value}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setTab(option.value)}
+                className={cn(
+                  'rounded-lg py-1.5 text-xs font-semibold transition-colors',
+                  active
+                    ? 'border border-brand/40 bg-brand/15 text-brand shadow-[0_0_12px_-4px_rgba(0,186,230,0.45)]'
+                    : 'border border-transparent text-muted hover:text-ink',
+                )}
+              >
+                {option.label}
+              </button>
+            )
+          })}
+        </div>
         <div role="tabpanel" aria-label={tab === 'history' ? 'History' : 'Analysis'} className="mt-3">
           {tab === 'history' ? <HistoryTable rounds={rounds} /> : <AnalysisPanel rounds={rounds} />}
         </div>
@@ -583,11 +608,11 @@ function AnalysisPanel({ rounds }: { rounds: CrashRound[] }): ReactElement {
                   onClick={() => setThresholdText(preset.toFixed(2))}
                   aria-pressed={active}
                   className={cn(
-                    'tabular rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors',
+                    'tabular rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors',
                     'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
                     active
-                      ? 'bg-elevated text-ink'
-                      : 'text-muted hover:bg-elevated/60 hover:text-ink',
+                      ? 'border-brand/45 bg-brand/15 text-brand'
+                      : 'border-line-soft/60 bg-canvas/50 text-muted hover:border-line hover:text-ink',
                   )}
                 >
                   {formatMultiplier(preset)}
@@ -606,15 +631,37 @@ function AnalysisPanel({ rounds }: { rounds: CrashRound[] }): ReactElement {
 
       {/* The two sides of the split: the same four figures the old table carried,
           with the share promoted to a headline instead of a cell among equals. */}
-      <div className="overflow-hidden rounded-lg border border-line">
-        <table className="w-full text-center text-xs text-muted">
-          <thead className="bg-surface"><tr>{['Range', 'Chance', 'Count', 'Max Combo'].map(label => <th key={label} className="border-b border-line px-1 py-1.5 font-bold">{label}</th>)}</tr></thead>
-          <tbody>{[{ label: `[1, ${threshold})`, bucket: stats.below }, { label: `[${threshold}, ∞)`, bucket: stats.atOrAbove }].map(({label, bucket}) => <tr key={label} className="border-b border-line last:border-0"><td className="py-1.5">{label}</td><td>{stats.total ? (bucket.count / stats.total * 100).toFixed(2) : '0.00'}%</td><td>{bucket.count}</td><td>{bucket.maxCombo}</td></tr>)}</tbody>
+      <div className="overflow-hidden rounded-xl border border-line-soft bg-canvas/60">
+        <table className="w-full text-center text-xs">
+          <thead className="bg-[#122b4d] text-[11px] text-muted">
+            <tr>
+              {['Range', 'Chance', 'Count', 'Max Combo'].map((label) => (
+                <th key={label} className="border-b border-line-soft px-1 py-2 font-semibold">
+                  {label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="tabular text-ink/90">
+            {[
+              { label: `[1, ${threshold})`, bucket: stats.below, tone: 'text-orange' },
+              { label: `[${threshold}, ∞)`, bucket: stats.atOrAbove, tone: 'text-brand' },
+            ].map(({ label, bucket, tone }) => (
+              <tr key={label} className="border-b border-line-soft/70 last:border-0">
+                <td className={cn('py-2 font-semibold', tone)}>{label}</td>
+                <td className="font-medium">
+                  {stats.total ? ((bucket.count / stats.total) * 100).toFixed(2) : '0.00'}%
+                </td>
+                <td>{bucket.count}</td>
+                <td>{bucket.maxCombo}</td>
+              </tr>
+            ))}
+          </tbody>
         </table>
       </div>
 
       {stats.total > 0 && (
-        <div className="overflow-hidden rounded-card border border-line-soft bg-surface">
+        <div className="overflow-hidden rounded-xl border border-line-soft bg-canvas/60">
           <TrendBoard rounds={pageRounds} threshold={threshold} />
 
           <div className="flex items-center justify-between gap-2 border-t border-line-soft px-2.5 py-2">

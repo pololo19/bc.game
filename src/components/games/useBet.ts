@@ -1,7 +1,7 @@
 'use client'
 
-import { useCallback, useState } from 'react'
-import { useSession } from '@/store/session'
+import { useCallback, useRef, useState } from 'react'
+import { holdWager } from '@/store/session'
 import { toast } from '@/store/toast'
 
 export interface BetResponse {
@@ -25,13 +25,15 @@ export interface BetResponse {
  * while one is in flight is dropped, so a held-down key can't double-spend.
  */
 export function useBet() {
-  const setBalance = useSession((s) => s.setBalance)
+  const inFlight = useRef(false)
   const [busy, setBusy] = useState(false)
 
   const bet = useCallback(
-    async (payload: Record<string, unknown>): Promise<BetResponse | null> => {
-      if (busy) return null
+    async (payload: Record<string, unknown> & { currency: string; wager: string }, revealMs = 0): Promise<BetResponse | null> => {
+      if (inFlight.current) return null
+      inFlight.current = true
       setBusy(true)
+      const settleBalance = holdWager(payload.currency, payload.wager)
       try {
         const res = await fetch('/api/bet', {
           method: 'POST',
@@ -40,16 +42,18 @@ export function useBet() {
         })
         const data = await res.json()
         if (!res.ok) throw new Error(data.error ?? 'Bet failed')
-        setBalance(data.currency, data.balance)
+        settleBalance(data.balance, data.payout, revealMs)
         return data as BetResponse
       } catch (err) {
+        settleBalance()
         toast.error((err as Error).message)
         return null
       } finally {
+        inFlight.current = false
         setBusy(false)
       }
     },
-    [busy, setBalance],
+    [],
   )
 
   return { bet, busy }

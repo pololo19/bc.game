@@ -6,8 +6,9 @@ import { HOUSE_EDGE } from '../constants'
  */
 
 export const CRASH_CHAIN_LENGTH = 2000
-export const CRASH_BETTING_MS = 6000
-export const CRASH_SETTLE_MS = 3000
+/** Long enough for a busy lobby (50+ stakes) to land before the rocket leaves. */
+export const CRASH_BETTING_MS = 10_000
+export const CRASH_SETTLE_MS = 2000
 
 /**
  * Crash point from the first 52 bits of a round hash. Uses the same curve as
@@ -21,7 +22,7 @@ export function crashPointFromHashHex(hashHex: string): number {
   return Math.max(1, Math.floor(raw * 100) / 100)
 }
 
-/** Growth rate of the curve, per millisecond. */
+/** Growth rate of the curve, per millisecond. (~11.5s to 2x) */
 const CRASH_RATE = 0.00006
 
 /**

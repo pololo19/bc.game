@@ -1,7 +1,7 @@
 'use client'
 
 import { create } from 'zustand'
-import { DEFAULT_CURRENCY, isCurrency } from '@/lib/currencies'
+import { DEFAULT_CURRENCY, fromMinor, isCurrency, toMinor } from '@/lib/currencies'
 import type { VipTier } from '@/lib/vip'
 
 export interface SessionUser {
@@ -17,6 +17,7 @@ export interface SessionUser {
 interface SessionState {
   user: SessionUser | null
   balances: Record<string, string>
+  balanceHolds: Record<number, { currency: string; amount: bigint }>
   currency: string
   loading: boolean
   authOpen: boolean
@@ -45,11 +46,13 @@ interface SessionState {
 
 const CURRENCY_KEY = 'bc:currency'
 let refreshSequence = 0
+let nextBalanceHold = 0
 const balanceVersions: Record<string, number> = {}
 
 export const useSession = create<SessionState>((set, get) => ({
   user: null,
   balances: {},
+  balanceHolds: {},
   currency: DEFAULT_CURRENCY,
   loading: true,
   authOpen: false,
@@ -75,7 +78,8 @@ export const useSession = create<SessionState>((set, get) => ({
           if ((balanceVersions[code] ?? 0) !== (versions[code] ?? 0)) balances[code] = amount
         }
       }
-      set({ user: data.user, balances, loading: false })
+      const sameUser = data.user?.id === get().user?.id
+      set({ user: data.user, balances, loading: false, ...(sameUser ? {} : { balanceHolds: {} }) })
     } catch {
       if (sequence === refreshSequence) set({ loading: false })
     }
@@ -133,6 +137,7 @@ export const useSession = create<SessionState>((set, get) => ({
     set({
       user: null,
       balances: {},
+      balanceHolds: {},
       profileOpen: false,
       spinOpen: false,
       depositOpen: false,
@@ -140,6 +145,51 @@ export const useSession = create<SessionState>((set, get) => ({
     })
   },
 }))
+
+export function displayedBalance(session: SessionState, currency: string) {
+  let amount = toMinor(session.balances[currency] ?? '0')
+  for (const hold of Object.values(session.balanceHolds)) {
+    if (hold.currency === currency) amount -= hold.amount
+  }
+  return fromMinor(amount < 0n ? 0n : amount, currency)
+}
+
+export function holdWager(currency: string, wager: string) {
+  let amount: bigint
+  try {
+    amount = toMinor(wager)
+  } catch {
+    return () => {}
+  }
+  if (amount <= 0n || !useSession.getState().user) return () => {}
+
+  const id = ++nextBalanceHold
+  useSession.setState((state) => ({
+    balanceHolds: { ...state.balanceHolds, [id]: { currency, amount } },
+  }))
+
+  // Keep presentation holds separate from the server balance used for spending checks.
+  return (balance?: string, payout?: string, revealMs = 0) => {
+    const hiddenPayout = payout && revealMs > 0 ? toMinor(payout) : 0n
+    const release = () => useSession.setState((state) => {
+      if (!state.balanceHolds[id]) return state
+      const balanceHolds = { ...state.balanceHolds }
+      delete balanceHolds[id]
+      return { balanceHolds }
+    })
+
+    useSession.setState((state) => {
+      if (!state.balanceHolds[id]) return state
+      const balanceHolds = { ...state.balanceHolds }
+      if (hiddenPayout > 0n) balanceHolds[id] = { currency, amount: hiddenPayout }
+      else delete balanceHolds[id]
+      if (balance === undefined) return { balanceHolds }
+      balanceVersions[currency] = (balanceVersions[currency] ?? 0) + 1
+      return { balanceHolds, balances: { ...state.balances, [currency]: balance } }
+    })
+    if (hiddenPayout > 0n) window.setTimeout(release, revealMs)
+  }
+}
 
 export function restoreCurrency() {
   try {

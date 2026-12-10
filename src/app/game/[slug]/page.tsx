@@ -4,12 +4,7 @@ import type { Metadata } from 'next'
 import { ChevronRight } from 'lucide-react'
 import { GAMES, isGameSlug } from '@/lib/games'
 import { LiveBets } from '@/components/shared/LiveBets'
-import { DiceGame } from '@/components/games/DiceGame'
-import { LimboGame } from '@/components/games/LimboGame'
-import { MinesGame } from '@/components/games/MinesGame'
-import { PlinkoGame } from '@/components/games/PlinkoGame'
-import { WheelGame } from '@/components/games/WheelGame'
-import { CrashGame } from '@/components/games/CrashGame'
+import { GameBoard } from '@/components/games/GameBoard'
 
 export function generateStaticParams() {
   return GAMES.map((game) => ({ slug: game.slug }))
@@ -25,21 +20,11 @@ export async function generateMetadata({
   return { title: game?.name ?? 'Game' }
 }
 
-const BOARDS = {
-  dice: DiceGame,
-  limbo: LimboGame,
-  mines: MinesGame,
-  plinko: PlinkoGame,
-  wheel: WheelGame,
-  crash: CrashGame,
-} as const
-
 export default async function GamePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
   if (!isGameSlug(slug)) notFound()
 
   const game = GAMES.find((g) => g.slug === slug)!
-  const Board = BOARDS[slug]
 
   return (
     <div className="bz-game mx-auto w-full max-w-[1430px] px-3 py-4 sm:px-10 sm:py-6">
@@ -56,7 +41,7 @@ export default async function GamePage({ params }: { params: Promise<{ slug: str
         </p>
       </div>
 
-      <Board />
+      <GameBoard slug={slug} />
 
       <div className="mt-4 flex items-center justify-between rounded-xl bg-[#1E293B] px-4 py-2.5 text-[#98A7B5]">
         <span className="text-xs">{game.edge} house edge · provably fair</span>

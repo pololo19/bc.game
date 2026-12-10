@@ -1,7 +1,9 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),ts=require('typescript');
-let state;const requests=[];const exportsObject={};
+let state;const requests=[];const timers=[];const exportsObject={};
+const currencies={};
+vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/lib/currencies.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:currencies});
 const code=ts.transpileModule(fs.readFileSync('src/store/session.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
-vm.runInNewContext(code,{exports:exportsObject,fetch:()=>new Promise(resolve=>requests.push(resolve)),require:id=>id==='zustand'?{create:fn=>{const set=update=>Object.assign(state,update);state=fn(set,()=>state);return {setState:set}}}:{DEFAULT_CURRENCY:'USDT',isCurrency:()=>true}});
+vm.runInNewContext(code,{exports:exportsObject,fetch:()=>new Promise(resolve=>requests.push(resolve)),window:{setTimeout:fn=>timers.push(fn)},require:id=>id==='zustand'?{create:fn=>{const set=update=>Object.assign(state,typeof update==='function'?update(state):update);state=fn(set,()=>state);return {setState:set,getState:()=>state}}}:currencies});
 const respond=(index,balances)=>requests[index]({ok:true,json:async()=>({user:{id:'test'},balances})});
 (async()=>{
  state.setBalance('USDT','100');
@@ -9,5 +11,16 @@ const respond=(index,balances)=>requests[index]({ok:true,json:async()=>({user:{i
  assert.equal(state.balances.USDT,'120');assert.equal(state.balances.ETH,'0.5');
  const old=state.refresh(),fresh=state.refresh();respond(2,{USDT:'119'});await fresh;respond(1,{USDT:'120'});await old;assert.equal(state.balances.USDT,'119');
  const duringBet=state.refresh();state.setBalance('USDT','118');respond(3,{USDT:'119'});await duringBet;assert.equal(state.balances.USDT,'118');
- console.log('Balance checks passed: cash-out credit, subsequent bet debit, independent currencies, and out-of-order refreshes.');
+ const {holdWager,displayedBalance}=exportsObject;
+ const shown=()=>displayedBalance(state,'USDT');
+ const rejected=holdWager('USDT','10');assert.equal(shown(),'108.00');assert.equal(state.balances.USDT,'118');
+ rejected();assert.equal(shown(),'118.00');
+ const winning=holdWager('USDT','10');assert.equal(shown(),'108.00');
+ winning('128.00','20.00',950);assert.equal(shown(),'108.00');assert.equal(state.balances.USDT,'128.00');
+ const losing=holdWager('USDT','4');assert.equal(shown(),'104.00');
+ losing('124.00');assert.equal(shown(),'104.00');
+ timers.shift()();assert.equal(shown(),'124.00');
+ const stateful=holdWager('USDT','2');assert.equal(shown(),'122.00');
+ stateful('122.00');assert.equal(shown(),'122.00');
+ console.log('Balance checks passed for wager deductions, rejected bets, delayed payouts, cash-outs, and session refreshes.');
 })().catch(error=>{console.error(error);process.exitCode=1});

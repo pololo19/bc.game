@@ -26,7 +26,50 @@ const probe = net.createServer();
 probe.once('error', () => { console.error(`Port ${port} is already in use. Stop the existing server before running npm run dev.`); process.exitCode = 1; });
 probe.listen(port, () => probe.close(() => {
   const child = spawn(process.execPath, [require.resolve('next/dist/bin/next'), 'dev', '--port', String(port), ...args], { cwd: root, stdio: 'inherit' });
-  child.on('error', error => { console.error(error.message); process.exitCode = 1; });
-  child.on('exit', code => { process.exitCode = code ?? 0; });
-  for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => child.kill(signal));
+  let bots = null;
+  let stopped = false;
+
+  const stopAll = (signal = 'SIGTERM') => {
+    stopped = true;
+    if (bots && !bots.killed) { try { bots.kill(signal); } catch {} }
+    if (!child.killed) { try { child.kill(signal); } catch {} }
+  };
+
+  if (process.env.NO_BOTS !== '1') {
+    const waitAndStartBots = () => {
+      if (stopped) return;
+      const sock = net.connect(port, '127.0.0.1');
+      sock.once('connect', () => {
+        sock.destroy();
+        if (stopped) return;
+        const tsxCli = path.join(root, 'node_modules', 'tsx', 'dist', 'cli.mjs');
+        console.log('[bots] starting live bots');
+        bots = spawn(
+          process.execPath,
+          [tsxCli, '--env-file=.env', path.join(root, 'scripts', 'live-bots.ts')],
+          {
+            cwd: root,
+            stdio: 'inherit',
+            env: { ...process.env, BASE_URL: `http://localhost:${port}` },
+          },
+        );
+        bots.on('error', error => console.error('[bots]', error.message));
+        bots.on('exit', (code, signal) => {
+          if (stopped || signal) return;
+          console.error(`[bots] exited (${code ?? 'unknown'}). Starting them again.`);
+          bots = null;
+          setTimeout(waitAndStartBots, 2000);
+        });
+      });
+      sock.once('error', () => {
+        sock.destroy();
+        if (!stopped) setTimeout(waitAndStartBots, 1000);
+      });
+    };
+    setTimeout(waitAndStartBots, 1500);
+  }
+
+  child.on('error', error => { console.error(error.message); stopAll(); process.exitCode = 1; });
+  child.on('exit', code => { stopAll(); process.exitCode = code ?? 0; });
+  for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => stopAll(signal));
 }));

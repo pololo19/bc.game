@@ -9,7 +9,7 @@ import { useSession } from '@/store/session'
 import { cn, formatMultiplier } from '@/lib/utils'
 
 /** Presentation-only flight; the bet is already settled server-side. */
-const FLIGHT_MS = 2100
+const FLIGHT_MS = 950
 
 /** Plot padding in board % — mirrors CrashChart's readable margins. */
 const PLOT = { x0: 8, x1: 92, y0: 14, y1: 88 } as const
@@ -154,7 +154,8 @@ export function LimboGame() {
 
   async function play() {
     if (busy || flying) return
-    const response = await bet({ game: 'limbo', currency, wager, targetMultiplier })
+    const revealMs = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : FLIGHT_MS
+    const response = await bet({ game: 'limbo', currency, wager, targetMultiplier }, revealMs)
     if (!response) return
     setResult(response)
     setSettledReadout(1)

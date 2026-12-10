@@ -95,21 +95,38 @@ export function NumberPicker({ poolSize, pickCount, selected, onChange, disabled
   }
 
   return (
-    <div className="panel p-4">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+    <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-b from-[#0e2544] to-[#0a1a31] p-4 shadow-[0_12px_36px_rgba(0,0,0,0.3)] sm:p-5">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-white/5 pb-3.5">
         <div>
-          <h2 className="text-sm font-semibold">Pick your numbers</h2>
-          <p className="tabular mt-0.5 text-xs text-muted">
-            <span className={cn(full ? 'text-brand' : 'text-ink')}>{selected.length}</span>
-            {` of ${pickCount} chosen · 1 to ${poolSize}`}
-          </p>
+          <h2 className="text-base font-bold text-white">Select Your Water Drops</h2>
+          <div className="mt-1.5 flex items-center gap-2">
+            <div className="flex items-center gap-1" aria-hidden>
+              {Array.from({ length: pickCount }, (_, idx) => (
+                <span
+                  key={idx}
+                  className={cn(
+                    'h-1.5 w-5 rounded-full transition-all duration-200',
+                    idx < selected.length
+                      ? 'bg-gradient-to-r from-[#00bae6] to-[#0dfde4] shadow-[0_0_8px_rgba(13,253,228,0.55)]'
+                      : 'bg-white/10',
+                  )}
+                />
+              ))}
+            </div>
+            <p className="tabular text-xs font-medium text-[#98A7B5]">
+              <span className={cn('font-bold', full ? 'text-[#0dfde4]' : 'text-white')}>
+                {selected.length}
+              </span>
+              {` / ${pickCount} chosen · 1–${poolSize}`}
+            </p>
+          </div>
         </div>
         <div className="flex gap-2">
           <button
             type="button"
             onClick={quickPick}
             disabled={disabled}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-xs font-semibold text-muted transition-colors hover:border-brand/50 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#00bae6]/40 bg-[#00bae6]/15 px-3.5 text-xs font-bold text-[#7ce6ff] transition-all hover:bg-[#00bae6]/25 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Shuffle className="size-3.5" aria-hidden />
             Quick pick
@@ -118,7 +135,7 @@ export function NumberPicker({ poolSize, pickCount, selected, onChange, disabled
             type="button"
             onClick={clear}
             disabled={disabled || selected.length === 0}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-xs font-semibold text-muted transition-colors hover:border-danger/50 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-[#0b182b] px-3.5 text-xs font-semibold text-[#98A7B5] transition-colors hover:border-danger/50 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-40"
           >
             <X className="size-3.5" aria-hidden />
             Clear
@@ -130,33 +147,44 @@ export function NumberPicker({ poolSize, pickCount, selected, onChange, disabled
         role="group"
         aria-label={`Pick ${pickCount} numbers from 1 to ${poolSize}`}
         onKeyDown={handleKeyDown}
-        className="grid grid-cols-7 gap-1.5 sm:gap-2"
+        className="mx-auto grid max-w-[540px] grid-cols-7 gap-3 py-2 sm:gap-4"
       >
         {numbers.map((value, index) => {
           const picked = selected.includes(value)
           return (
-            <button
-              key={value}
-              type="button"
-              data-index={index}
-              ref={(el) => {
-                buttons.current[index] = el
-              }}
-              aria-pressed={picked}
-              aria-label={`Number ${value}`}
-              disabled={disabled}
-              onClick={() => toggle(value)}
-              className={cn(
-                'tabular flex aspect-square items-center justify-center rounded-full border text-sm font-bold transition-colors',
-                'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
-                picked
-                  ? 'border-brand bg-brand text-white'
-                  : 'border-line bg-surface text-muted hover:border-brand/50 hover:text-ink',
-                disabled && 'cursor-not-allowed opacity-50 hover:border-line hover:text-muted',
-              )}
-            >
-              {value}
-            </button>
+            <div key={value} className="flex items-center justify-center pt-1.5">
+              <button
+                type="button"
+                data-index={index}
+                ref={(el) => {
+                  buttons.current[index] = el
+                }}
+                aria-pressed={picked}
+                aria-label={`Number ${value}`}
+                disabled={disabled}
+                onClick={() => toggle(value)}
+                className={cn(
+                  'group relative flex aspect-square w-full max-w-[54px] -rotate-45 items-center justify-center rounded-b-full rounded-tl-full rounded-tr-none border transition-all duration-150',
+                  'focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand',
+                  picked
+                    ? 'scale-105 border-[#7ce6ff] bg-[radial-gradient(circle_at_30%_30%,#67e8f9_0%,#00bae6_48%,#0284c7_100%)] text-white shadow-[0_8px_20px_rgba(0,186,230,0.45),inset_0_2px_4px_rgba(255,255,255,0.55)]'
+                    : 'border-white/10 bg-gradient-to-br from-[#1b2f4b] to-[#0f1d31] text-[#94a3b8] shadow-[inset_0_1px_2px_rgba(255,255,255,0.08)] hover:-translate-y-0.5 hover:border-[#00bae6]/60 hover:text-white',
+                  disabled && 'cursor-not-allowed opacity-50 hover:translate-y-0 hover:border-white/10 hover:text-[#94a3b8]',
+                )}
+              >
+                {/* Glossy water-drop highlight */}
+                <span
+                  aria-hidden
+                  className={cn(
+                    'pointer-events-none absolute bottom-[18%] left-[18%] size-[26%] rounded-full blur-[1px]',
+                    picked ? 'bg-white/45' : 'bg-white/10 group-hover:bg-white/20',
+                  )}
+                />
+                <span className="tabular relative rotate-45 text-sm font-extrabold tracking-tight drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]">
+                  {value}
+                </span>
+              </button>
+            </div>
           )
         })}
       </div>

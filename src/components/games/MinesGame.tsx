@@ -6,8 +6,7 @@ import { GameFrame } from './GameFrame'
 import { MinesBoard } from './MinesBoard'
 import { Button } from '@/components/ui/Button'
 import { minesMultiplier } from '@/lib/games/mines'
-import { useSession } from '@/store/session'
-import { toast } from '@/store/toast'
+import { holdWager, useSession } from '@/store/session'
 import { cn } from '@/lib/utils'
 
 interface MinesView {
@@ -45,7 +44,7 @@ export function MinesGame() {
   }, [user])
 
   const call = useCallback(
-    async (url: string, body?: unknown) => {
+    async (url: string, body?: unknown, settleWager?: ReturnType<typeof holdWager>) => {
       setBusy(true)
       try {
         const res = await fetch(url, {
@@ -56,10 +55,11 @@ export function MinesGame() {
         const data = await res.json()
         if (!res.ok) throw new Error(data.error ?? 'Request failed')
         setGame(data.game)
-        if (data.balance) setBalance(data.game.currency, data.balance)
+        if (settleWager) settleWager(data.balance)
+        else if (data.balance) setBalance(data.game.currency, data.balance)
         return data.game as MinesView
-      } catch (err) {
-        toast.error((err as Error).message)
+      } catch {
+        settleWager?.()
         return null
       } finally {
         setBusy(false)
@@ -70,20 +70,18 @@ export function MinesGame() {
   )
 
   async function start() {
-    await call('/api/mines/start', { currency, wager, mineCount })
+    if (busy || active) return
+    await call('/api/mines/start', { currency, wager, mineCount }, holdWager(currency, wager))
   }
 
   async function reveal(tile: number) {
     if (!active || busy) return
     setPending(tile)
-    const next = await call('/api/mines/reveal', { tile })
-    if (next?.status === 'busted') toast.error('Boom — you hit a mine')
-    if (next?.status === 'cashed') toast.success(`Cleared the board for ${next.payout}`)
+    await call('/api/mines/reveal', { tile })
   }
 
   async function cashout() {
-    const next = await call('/api/mines/cashout')
-    if (next) toast.success(`Cashed out ${next.payout} ${next.currency}`)
+    await call('/api/mines/cashout')
   }
 
   const profit = useMemo(() => {

@@ -3,7 +3,7 @@
 import { type ReactNode } from 'react'
 import { Button } from '@/components/ui/Button'
 import { CURRENCIES } from '@/lib/currencies'
-import { useSession } from '@/store/session'
+import { displayedBalance, useSession } from '@/store/session'
 import { cn } from '@/lib/utils'
 
 interface Props {
@@ -35,7 +35,8 @@ export function BetControls({
   children,
   footer,
 }: Props) {
-  const { user, balances, currency, openAuth } = useSession()
+  const session = useSession()
+  const { user, balances, currency, openAuth } = session
   const config = CURRENCIES.find((c) => c.code === currency) ?? CURRENCIES[0]
   const balance = Number(balances[currency] ?? 0)
 
@@ -53,7 +54,7 @@ export function BetControls({
         <div className="mb-1.5 flex items-center justify-between text-xs font-medium text-muted">
           <span>Bet amount</span>
           <span className="tabular text-faint">
-            {balances[currency] ?? '0'} {currency}
+            {displayedBalance(session, currency)} {currency}
           </span>
         </div>
         <div

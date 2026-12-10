@@ -14,7 +14,7 @@ import {
   type TrenballPick,
 } from '@/lib/games/trenball'
 import { CURRENCIES, fromMinor, toMinor } from '@/lib/currencies'
-import { useSession } from '@/store/session'
+import { displayedBalance, useSession } from '@/store/session'
 import { cn } from '@/lib/utils'
 
 /*
@@ -137,7 +137,8 @@ export function TrenballPanel({
   submittingPicks,
   onBet,
 }: Props): ReactElement {
-  const { user, balances, currency, openAuth } = useSession()
+  const session = useSession()
+  const { user, balances, currency, openAuth } = session
   const [stake, setStake] = useState('1')
   const [pending, setPending] = useState<Set<TrenballPick>>(new Set())
   const inFlight = useRef(new Set<TrenballPick>())
@@ -209,7 +210,7 @@ export function TrenballPanel({
         <div className="mb-1.5 flex items-center justify-between text-xs font-medium text-muted">
           <span>Bet amount</span>
           <span className="tabular text-faint">
-            {balances[currency] ?? '0'} {currency}
+            {displayedBalance(session, currency)} {currency}
           </span>
         </div>
         <div

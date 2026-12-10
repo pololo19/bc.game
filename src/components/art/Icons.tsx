@@ -187,9 +187,14 @@ const TIERS: readonly Tier[] = [
   { light: '#d6c0ff', base: '#a479ff', dark: '#5f34c0', ink: '#f7f2ff' }, // Obsidian
 ]
 
-const HEX_MAIN = 'M20 4.8 33.1 12.4V29.6L20 37.2 6.9 29.6V12.4Z'
-const HEX_RING = 'M20 1.7 35.8 10.8V31.2L20 40.3 4.2 31.2V10.8Z'
-const HEX_BEVEL = 'M20 8 30.5 14.1V27.9L20 34 9.5 27.9V14.1Z'
+const VIP_BADGE_ASSETS = [
+  { src: '/img/vip/bronze-ribbon.png', alt: 'Bronze' },
+  { src: '/img/vip/silver-ribbon.png', alt: 'Silver' },
+  { src: '/img/vip/gold-ribbon.png', alt: 'Gold' },
+  { src: '/img/vip/platinum-i-ribbon.png', alt: 'Platinum' },
+  { src: '/img/vip/diamond-ii-ribbon.png', alt: 'Diamond' },
+  { src: '/img/vip/diamond-iii-ribbon.png', alt: 'Obsidian' },
+] as const
 
 export function VipBadge({
   level,
@@ -200,83 +205,15 @@ export function VipBadge({
 }): ReactElement {
   const safe = Number.isFinite(level) ? Math.round(level) : 0
   const lv = Math.min(5, Math.max(0, safe))
-  const tier = TIERS[lv] ?? TIERS[0]
-  const id = uid('vip', `tier-${lv}`)
+  const asset = VIP_BADGE_ASSETS[lv] ?? VIP_BADGE_ASSETS[0]
 
   return (
-    <svg
-      viewBox="0 0 40 42"
-      aria-hidden="true"
-      focusable="false"
-      className={cn('block shrink-0', className)}
-    >
-      <defs>
-        <linearGradient id={`${id}-f`} x1="20" y1="4" x2="20" y2="38" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor={tier.light} />
-          <stop offset=".46" stopColor={tier.base} />
-          <stop offset="1" stopColor={tier.dark} />
-        </linearGradient>
-        <linearGradient id={`${id}-s`} x1="6" y1="3" x2="31" y2="27" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#fff" stopOpacity=".55" />
-          <stop offset=".72" stopColor="#fff" stopOpacity="0" />
-        </linearGradient>
-        <radialGradient id={`${id}-g`} cx="20" cy="21" r="20" gradientUnits="userSpaceOnUse">
-          <stop offset=".5" stopColor={tier.base} stopOpacity=".5" />
-          <stop offset="1" stopColor={tier.base} stopOpacity="0" />
-        </radialGradient>
-        <clipPath id={`${id}-c`}>
-          <path d={HEX_MAIN} />
-        </clipPath>
-      </defs>
-      {lv >= 5 && <circle cx="20" cy="21" r="20" fill={`url(#${id}-g)`} />}
-      {lv >= 3 && (
-        <path
-          d={HEX_RING}
-          fill="none"
-          stroke={tier.light}
-          strokeOpacity={lv >= 5 ? '.7' : '.45'}
-          strokeWidth="1.4"
-          strokeLinejoin="round"
-        />
-      )}
-      <path
-        d={HEX_MAIN}
-        fill={`url(#${id}-f)`}
-        stroke={`url(#${id}-f)`}
-        strokeWidth="2.6"
-        strokeLinejoin="round"
-      />
-      <g clipPath={`url(#${id}-c)`}>
-        <path d="M-4-4H44V13L-4 31Z" fill={`url(#${id}-s)`} />
-      </g>
-      <path
-        d={HEX_MAIN}
-        fill="none"
-        stroke="#fff"
-        strokeOpacity=".38"
-        strokeWidth="1.1"
-        strokeLinejoin="round"
-      />
-      <path
-        d={HEX_BEVEL}
-        fill="none"
-        stroke="#000"
-        strokeOpacity=".2"
-        strokeWidth="1"
-        strokeLinejoin="round"
-      />
-      <text
-        x="20"
-        y="21.6"
-        textAnchor="middle"
-        dominantBaseline="central"
-        fontSize="15"
-        fontWeight="800"
-        fill={tier.ink}
-      >
-        {lv}
-      </text>
-    </svg>
+    <img
+      src={asset.src}
+      alt={asset.alt}
+      draggable={false}
+      className={cn('block shrink-0 object-contain', className)}
+    />
   )
 }
 
@@ -284,87 +221,72 @@ export function VipBadge({
 /*  Avatar                                                                     */
 /* -------------------------------------------------------------------------- */
 
-const CELL = 4.4
-const PAD = 5
+const AVATAR_IMAGES = [
+  '/img/avatar-1.png',
+  '/img/avatar-2.png',
+  '/img/avatar-3.png',
+  '/img/avatar-4.png',
+  '/img/avatar-5.png',
+] as const
 
 export function Avatar({
   name,
   size = 32,
+  vipLevel,
   className,
 }: {
   name: string
   size?: number
+  vipLevel?: number
   className?: string
 }): ReactElement {
   const seed = typeof name === 'string' ? name : ''
-  const hash = fnv1a(seed)
-  const glyphBits = fnv1a(`${seed}#glyph`)
   const px = Number.isFinite(size) && size > 0 ? size : 32
+  const lower = seed.trim().toLowerCase()
+  const src =
+    lower === 'hidden' || lower === 'anonymous'
+      ? '/img/avatar-hidden.png'
+      : AVATAR_IMAGES[fnv1a(seed) % AVATAR_IMAGES.length]
 
-  const hue = hash % 360
-  const hueB = (hue + 46 + (hash % 40)) % 360
-  const from = `hsl(${hue} 72% 60%)`
-  const to = `hsl(${hueB} 68% 34%)`
-  const block = `hsl(${hue} 92% 95%)`
-  const id = `av${hash.toString(36)}`
+  if (typeof vipLevel === 'number' && Number.isFinite(vipLevel)) {
+    const lv = Math.min(5, Math.max(0, Math.round(vipLevel)))
+    const frame = VIP_BADGE_ASSETS[lv] ?? VIP_BADGE_ASSETS[0]
+    const inner = Math.round(px * 0.54)
 
-  const cells: ReactElement[] = []
-  for (let row = 0; row < 5; row++) {
-    for (let col = 0; col < 3; col++) {
-      if (((glyphBits >>> (row * 3 + col)) & 1) === 0) continue
-      const y = PAD + row * CELL
-      cells.push(
-        <rect key={`${row}.${col}`} x={PAD + col * CELL} y={y} width={CELL} height={CELL} rx="1.1" />,
-      )
-      if (col < 2) {
-        cells.push(
-          <rect
-            key={`${row}.${col}m`}
-            x={PAD + (4 - col) * CELL}
-            y={y}
-            width={CELL}
-            height={CELL}
-            rx="1.1"
-          />,
-        )
-      }
-    }
+    return (
+      <span
+        style={{ width: px, height: px }}
+        className={cn('relative inline-flex shrink-0 items-center justify-center', className)}
+      >
+        <img
+          src={frame.src}
+          alt={frame.alt}
+          draggable={false}
+          className="pointer-events-none h-full w-full object-contain"
+        />
+        <img
+          src={src}
+          alt={seed || 'Player avatar'}
+          width={inner}
+          height={inner}
+          draggable={false}
+          style={{ width: inner, height: inner, top: '44%' }}
+          className="absolute left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full object-cover ring-1 ring-black/30"
+        />
+      </span>
+    )
   }
 
   return (
-    <svg
-      viewBox="0 0 32 32"
+    <img
+      src={src}
+      alt={seed || 'Player avatar'}
       width={px}
       height={px}
-      aria-hidden="true"
-      focusable="false"
-      className={cn('block shrink-0', className)}
-    >
-      <defs>
-        <linearGradient id={`${id}-b`} x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor={from} />
-          <stop offset="1" stopColor={to} />
-        </linearGradient>
-        <radialGradient id={`${id}-l`} cx="9" cy="7" r="20" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#fff" stopOpacity=".38" />
-          <stop offset="1" stopColor="#fff" stopOpacity="0" />
-        </radialGradient>
-        <clipPath id={`${id}-c`}>
-          <circle cx="16" cy="16" r="16" />
-        </clipPath>
-      </defs>
-      <g clipPath={`url(#${id}-c)`}>
-        <rect width="32" height="32" fill={`url(#${id}-b)`} />
-        <rect width="32" height="32" fill={`url(#${id}-l)`} />
-        <g fill="#000" fillOpacity=".22" transform="translate(0 .8)">
-          {cells}
-        </g>
-        <g fill={block} fillOpacity=".94">
-          {cells}
-        </g>
-      </g>
-      <circle cx="16" cy="16" r="15.4" fill="none" stroke="#fff" strokeOpacity=".18" strokeWidth="1.2" />
-    </svg>
+      draggable={false}
+      style={{ width: px, height: px }}
+      className={cn('block shrink-0 rounded-full object-cover', className)}
+    />
   )
 }
 

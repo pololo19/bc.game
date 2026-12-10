@@ -158,28 +158,46 @@ export function LotteryRoom() {
     <div className="flex flex-col gap-4 lg:flex-row">
       <div className="min-w-0 flex-1 space-y-4">
         {/* ---- Draw on sale ------------------------------------------------ */}
-        <section className="panel p-4 sm:p-5">
-          <div className="flex flex-wrap items-start justify-between gap-4">
+        <section className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#0C2442] p-4 shadow-[0_12px_32px_rgba(0,0,0,0.28)] sm:p-5">
+          <div
+            aria-hidden
+            className="pointer-events-none absolute -right-16 -top-16 size-56 rounded-full bg-[#00bae6]/15 blur-3xl"
+          />
+          <div className="relative flex flex-wrap items-center justify-between gap-4">
             <div>
-              <div className="flex items-center gap-2">
-                <h2 className="tabular text-sm font-semibold">Draw #{draw.drawIndex}</h2>
+              <div className="flex items-center gap-2.5">
+                <span className="relative flex size-2.5" aria-hidden>
+                  {salesOpen && (
+                    <span className="absolute inline-flex size-full animate-ping rounded-full bg-[#0dfde4] opacity-75" />
+                  )}
+                  <span
+                    className={cn(
+                      'relative inline-flex size-2.5 rounded-full',
+                      salesOpen ? 'bg-[#0dfde4]' : 'bg-gold',
+                    )}
+                  />
+                </span>
+                <h2 className="tabular text-lg font-extrabold text-white">Draw #{draw.drawIndex}</h2>
                 <Badge tone={salesOpen ? 'brand' : 'gold'}>
-                  {salesOpen ? 'Selling' : 'Drawing'}
+                  {salesOpen ? 'Live Sales' : 'Drawing'}
                 </Badge>
               </div>
-              <p className="mt-1 text-xs text-muted">
-                {`Pick ${pickCount} of ${poolSize} · a draw every ${Math.round(state.intervalMs / 60000)} min · ${draw.ticketCount} ticket${draw.ticketCount === 1 ? '' : 's'} sold`}
+              <p className="mt-1.5 text-xs text-[#98A7B5]">
+                {`Pick ${pickCount} of ${poolSize} · every ${Math.round(state.intervalMs / 60000)} min · `}
+                <span className="font-semibold text-white">
+                  {draw.ticketCount} ticket{draw.ticketCount === 1 ? '' : 's'} in pool
+                </span>
               </p>
             </div>
 
-            <div className="text-right">
-              <p className="text-xs font-medium text-muted">
-                {salesOpen ? 'Sales close in' : 'Making the draw'}
+            <div className="rounded-xl border border-[#00bae6]/25 bg-[#071528]/90 px-4 py-2.5 text-right shadow-inner">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-[#98A7B5]">
+                {salesOpen ? 'Draw closes in' : 'Making the draw'}
               </p>
               <p
                 className={cn(
-                  'tabular text-4xl leading-tight font-black',
-                  salesOpen ? 'text-ink' : 'text-gold',
+                  'tabular text-3xl leading-tight font-black tracking-tight sm:text-4xl',
+                  salesOpen ? 'text-[#0dfde4] drop-shadow-[0_0_12px_rgba(13,253,228,0.35)]' : 'text-gold',
                 )}
               >
                 {remaining === null ? '--:--' : formatCountdown(remaining)}
@@ -188,27 +206,23 @@ export function LotteryRoom() {
           </div>
 
           {/* ---- Commitment ------------------------------------------------ */}
-          <div className="mt-4 rounded-xl border border-line-soft bg-surface p-3">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <ShieldCheck className="size-4 shrink-0 text-brand" aria-hidden />
-              <span className="text-xs font-semibold">Commitment</span>
-              <code className="font-mono text-xs text-muted" title={draw.hash}>
+          <div className="relative mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/5 bg-[#08172b]/80 px-3.5 py-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <ShieldCheck className="size-4 shrink-0 text-[#0dfde4]" aria-hidden />
+              <span className="text-xs font-bold text-white">Fairness Seed Hash</span>
+              <code className="rounded bg-white/5 px-2 py-0.5 font-mono text-xs text-[#98A7B5]" title={draw.hash}>
                 {truncateHash(draw.hash)}
               </code>
               <button
                 type="button"
                 onClick={() => void copyHash()}
                 aria-label="Copy the full commitment hash"
-                className="rounded-md p-1 text-faint transition-colors hover:bg-elevated hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                className="rounded-md p-1 text-[#98A7B5] transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
               >
                 <Copy className="size-3.5" aria-hidden />
               </button>
             </div>
-            <p className="mt-1.5 text-xs leading-relaxed text-muted">
-              The winning numbers are derived from a server seed that was hashed and published
-              before a single ticket was sold, so the result was fixed before anyone bought in — the
-              seed itself is revealed with the result for anyone to recheck.
-            </p>
+            <span className="text-[11px] text-[#64748b]">Locked before first ticket · revealed on draw</span>
           </div>
         </section>
 
@@ -221,12 +235,12 @@ export function LotteryRoom() {
         />
 
         {/* ---- Prize table ------------------------------------------------- */}
-        <section className="panel overflow-hidden">
-          <header className="flex flex-wrap items-baseline justify-between gap-2 px-4 pt-4 pb-3">
-            <h2 className="text-sm font-semibold">Prizes</h2>
-            <p className="text-xs text-muted">
+        <section className="overflow-hidden rounded-2xl border border-white/10 bg-[#0C2442] shadow-[0_10px_28px_rgba(0,0,0,0.25)]">
+          <header className="flex flex-wrap items-baseline justify-between gap-2 border-b border-white/5 px-5 py-4">
+            <h2 className="text-base font-bold text-white">Prize Tiers</h2>
+            <p className="text-xs text-[#98A7B5]">
               {`Return to player `}
-              <span className="tabular font-semibold text-brand">
+              <span className="tabular font-bold text-[#0dfde4]">
                 {(state.rtp * 100).toFixed(2)}%
               </span>
             </p>
@@ -234,31 +248,50 @@ export function LotteryRoom() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-line-soft text-left text-xs text-faint">
-                  <th className="px-4 py-2.5 font-medium">Numbers matched</th>
-                  <th className="px-4 py-2.5 text-right font-medium">Pays</th>
-                  <th className="px-4 py-2.5 text-right font-medium">Odds per ticket</th>
+                <tr className="border-b border-white/5 text-left text-xs font-semibold text-[#0DFDE4]">
+                  <th className="px-5 py-3">Drops matched</th>
+                  <th className="px-5 py-3 text-right">Multiplier</th>
+                  <th className="px-5 py-3 text-right">Odds per ticket</th>
                 </tr>
               </thead>
               <tbody>
-                {state.paytable.map((tier) => (
-                  <tr key={tier.matched} className="border-b border-line-soft/60 last:border-0">
-                    <td className="px-4 py-2.5">
-                      <span className="tabular font-semibold">{tier.matched}</span>
-                      <span className="text-muted">{` of ${state.pickCount}`}</span>
-                    </td>
-                    <td className="tabular px-4 py-2.5 text-right font-semibold text-brand">
-                      {formatMultiplier(tier.multiplier)}
-                    </td>
-                    <td className="tabular px-4 py-2.5 text-right text-muted">
-                      1 in {formatOdds(tier.oneIn)}
-                    </td>
-                  </tr>
-                ))}
+                {state.paytable.map((tier, idx) => {
+                  const jackpot = idx === 0
+                  return (
+                    <tr
+                      key={tier.matched}
+                      className={cn(
+                        'border-b border-white/5 last:border-0',
+                        jackpot && 'bg-[#00bae6]/10',
+                      )}
+                    >
+                      <td className="px-5 py-3">
+                        <span className="tabular font-bold text-white">{tier.matched}</span>
+                        <span className="text-[#98A7B5]">{` of ${state.pickCount}`}</span>
+                        {jackpot && (
+                          <span className="ml-2 rounded-full border border-[#fcd34d]/35 bg-[#fcd34d]/15 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#fcd34d]">
+                            Jackpot
+                          </span>
+                        )}
+                      </td>
+                      <td
+                        className={cn(
+                          'tabular px-5 py-3 text-right font-extrabold',
+                          jackpot ? 'bz-text text-base' : 'text-[#7ce6ff]',
+                        )}
+                      >
+                        {formatMultiplier(tier.multiplier)}
+                      </td>
+                      <td className="tabular px-5 py-3 text-right text-[#98A7B5]">
+                        1 in {formatOdds(tier.oneIn)}
+                      </td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           </div>
-          <p className="px-4 pt-3 pb-4 text-xs leading-relaxed text-faint">
+          <p className="px-5 pt-3 pb-4 text-xs leading-relaxed text-[#64748b]">
             Multipliers apply to the ticket price. Matching fewer than the lowest tier pays nothing;
             across every outcome the table returns {(state.rtp * 100).toFixed(2)}% of stakes.
           </p>
@@ -269,89 +302,101 @@ export function LotteryRoom() {
 
       {/* ---- Buy panel ---------------------------------------------------- */}
       <aside className="w-full lg:w-80 lg:shrink-0">
-        <div className="panel flex flex-col gap-4 p-4 lg:sticky lg:top-4">
-          <div>
-            <div className="mb-1.5 flex items-center justify-between text-xs font-medium text-muted">
-              <span>Ticket price</span>
-              <span className="tabular text-faint">
-                {balances[currency] ?? '0'} {currency}
+        <div className="relative overflow-hidden rounded-2xl border border-[#00bae6]/25 bg-gradient-to-b from-[#0e2849] to-[#091930] p-4 shadow-[0_16px_40px_rgba(0,0,0,0.35)] lg:sticky lg:top-4">
+          <div className="flex flex-col gap-4">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#0dfde4]">
+                Your Ticket Slip
+              </span>
+              <span className="tabular text-xs text-[#98A7B5]">
+                Bal: <strong className="text-white">{balances[currency] ?? '0'}</strong> {currency}
               </span>
             </div>
-            <div className="flex items-center justify-between rounded-lg border border-line bg-surface px-3 py-2.5">
-              <span className="tabular text-sm">
-                {trimAmount(draw.ticketPrice)} {currency}
-              </span>
-              <span className="font-bold" style={{ color: config.color }}>
+
+            <div className="flex items-center justify-between rounded-xl border border-white/10 bg-[#071528]/90 px-3.5 py-3">
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-[#98A7B5]">
+                  Ticket Price
+                </p>
+                <span className="tabular text-base font-extrabold text-white">
+                  {trimAmount(draw.ticketPrice)} {currency}
+                </span>
+              </div>
+              <span className="text-lg font-black" style={{ color: config.color }}>
                 {config.symbol}
               </span>
             </div>
-          </div>
 
-          <div>
-            <p className="mb-1.5 text-xs font-medium text-muted">Your numbers</p>
-            <div className="flex flex-wrap gap-1.5">
-              {Array.from({ length: pickCount }, (_, i) =>
-                i < picks.length ? (
-                  <NumberChip key={picks[i]} value={picks[i]} />
-                ) : (
-                  <span
-                    key={`slot-${i}`}
-                    aria-hidden
-                    className="size-8 shrink-0 rounded-full border border-dashed border-line"
-                  />
-                ),
-              )}
+            <div className="border-y border-dashed border-white/15 py-4">
+              <p className="mb-2.5 text-xs font-semibold text-[#98A7B5]">Selected Drops</p>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                {Array.from({ length: pickCount }, (_, i) =>
+                  i < picks.length ? (
+                    <NumberChip key={picks[i]} value={picks[i]} />
+                  ) : (
+                    <span
+                      key={`slot-${i}`}
+                      aria-hidden
+                      className="size-8 shrink-0 -rotate-45 rounded-b-full rounded-tl-full rounded-tr-none border border-dashed border-white/20 bg-[#071528]/70"
+                    />
+                  ),
+                )}
+              </div>
             </div>
-          </div>
 
-          {user ? (
-            <Button
-              size="xl"
-              className="w-full"
-              onClick={() => void buy()}
-              loading={buying}
-              disabled={!complete || !salesOpen || !canAfford}
-            >
-              <Ticket className="size-4" aria-hidden />
-              Buy ticket
-            </Button>
-          ) : (
-            <Button size="xl" className="w-full" onClick={() => openAuth('login')}>
-              Sign in to play
-            </Button>
-          )}
+            {user ? (
+              <Button
+                size="xl"
+                className="bz-play w-full rounded-xl font-bold text-white shadow-[0_8px_24px_rgba(0,186,230,0.3)] hover:brightness-110"
+                onClick={() => void buy()}
+                loading={buying}
+                disabled={!complete || !salesOpen || !canAfford}
+              >
+                <Ticket className="size-4" aria-hidden />
+                Buy Ticket
+              </Button>
+            ) : (
+              <Button
+                size="xl"
+                className="bz-play w-full rounded-xl font-bold text-white"
+                onClick={() => openAuth('login')}
+              >
+                Sign in to play
+              </Button>
+            )}
 
-          <p className="min-h-4 text-center text-xs text-muted">
-            {!salesOpen
-              ? 'Sales are closed while this draw is made.'
-              : !complete
-                ? `Choose ${pickCount - picks.length} more number${pickCount - picks.length === 1 ? '' : 's'}.`
-                : user && !canAfford
-                  ? `Not enough ${currency}.`
-                  : 'Numbers are locked in the moment you buy.'}
-          </p>
+            <p className="min-h-4 text-center text-xs text-[#98A7B5]">
+              {!salesOpen
+                ? 'Sales are closed while this draw is made.'
+                : !complete
+                  ? `Choose ${pickCount - picks.length} more drop${pickCount - picks.length === 1 ? '' : 's'}.`
+                  : user && !canAfford
+                    ? `Not enough ${currency}.`
+                    : 'Drops are locked in the moment you buy.'}
+            </p>
 
-          <div className="border-t border-line-soft pt-3">
-            <div className="mb-2 flex items-center justify-between text-xs">
-              <span className="text-muted">Your tickets in this draw</span>
-              <span className="tabular font-semibold">{myTickets.length}</span>
+            <div className="border-t border-white/10 pt-3">
+              <div className="mb-2 flex items-center justify-between text-xs">
+                <span className="text-[#98A7B5]">Your tickets in Draw #{draw.drawIndex}</span>
+                <span className="tabular font-bold text-white">{myTickets.length}</span>
+              </div>
+              <ul className="space-y-2 pt-1">
+                {myTickets.map((ticket) => (
+                  <li key={ticket.id} className="flex flex-wrap gap-2">
+                    {ticket.numbers.map((value) => (
+                      <NumberChip key={value} value={value} tone="muted" className="size-7" />
+                    ))}
+                  </li>
+                ))}
+              </ul>
+              <Link
+                href="/lottery/tickets"
+                className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-[#0dfde4] hover:underline"
+              >
+                All my tickets
+                <ArrowRight className="size-3.5" aria-hidden />
+              </Link>
             </div>
-            <ul className="space-y-1.5">
-              {myTickets.map((ticket) => (
-                <li key={ticket.id} className="flex flex-wrap gap-1">
-                  {ticket.numbers.map((value) => (
-                    <NumberChip key={value} value={value} tone="muted" className="size-7" />
-                  ))}
-                </li>
-              ))}
-            </ul>
-            <Link
-              href="/lottery/tickets"
-              className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline"
-            >
-              All my tickets
-              <ArrowRight className="size-3.5" aria-hidden />
-            </Link>
           </div>
         </div>
       </aside>

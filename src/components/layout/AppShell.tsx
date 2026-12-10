@@ -12,7 +12,6 @@ import { DepositModal } from '@/components/shared/DepositModal'
 import { WithdrawModal } from '@/components/shared/WithdrawModal'
 import { ProfileModal } from '@/components/shared/ProfileModal'
 import { SpinModal } from '@/components/shared/SpinModal'
-import { Toaster } from '@/components/ui/Toaster'
 import { captureReferralFromUrl } from '@/lib/referral-client'
 import { restoreCurrency, useSession } from '@/store/session'
 
@@ -27,7 +26,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const refresh = useSession((s) => s.refresh)
   const pathname = usePathname()
   const showFooter = !pathname.startsWith('/game/')
-  const showSplash = loading && !startupTimedOut
+  const showSplash = showFooter && loading && !startupTimedOut
 
   useEffect(() => {
     restoreCurrency()
@@ -41,11 +40,17 @@ export function AppShell({ children }: { children: ReactNode }) {
     }
   }, [refresh])
 
+  // The clock starts on mount, including on a game route where the splash is
+  // hidden. Otherwise `loading` can still be true when the player leaves for
+  // Lottery or VIP, and the splash covers the app again for the whole timeout.
   useEffect(() => {
-    if (!showSplash) return
+    if (!loading) setStartupTimedOut(true)
+  }, [loading])
+
+  useEffect(() => {
     const timeout = window.setTimeout(() => setStartupTimedOut(true), STARTUP_TIMEOUT_MS)
     return () => window.clearTimeout(timeout)
-  }, [showSplash])
+  }, [])
 
   function toggleChat() {
     setChatOpen((v) => {
@@ -85,7 +90,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </>
       )}
-      <div className={`bz-app flex min-h-dvh ${showSplash ? 'bonenza-starting invisible' : ''}`}>
+      <div className={`bz-app flex h-dvh overflow-hidden ${showSplash ? 'bonenza-starting invisible' : ''}`}>
         <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-brand focus:p-3 focus:text-white">Skip to content</a>
         <Sidebar
           open={menuOpen}
@@ -94,7 +99,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           onToggleCollapse={toggleCollapsed}
         />
 
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
           <TopBar
             onMenu={() => setMenuOpen(true)}
             onToggleChat={toggleChat}
@@ -114,7 +119,6 @@ export function AppShell({ children }: { children: ReactNode }) {
         <WithdrawModal />
         <ProfileModal />
         <SpinModal />
-        <Toaster />
       </div>
     </>
   )

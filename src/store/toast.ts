@@ -2,7 +2,7 @@
 
 import { create } from 'zustand'
 
-export type ToastTone = 'info' | 'success' | 'error'
+export type ToastTone = 'info' | 'success' | 'error' | 'win'
 
 export interface Toast {
   id: number
@@ -19,12 +19,13 @@ interface ToastState {
   dismiss: (id: number) => void
 }
 
-const MAX_STACK = 3
+const MAX_STACK = 2
 
 const DURATION: Record<ToastTone, number> = {
   error: 5_000,
   success: 3_600,
   info: 3_200,
+  win: 5_000,
 }
 
 let nextId = 1
@@ -39,11 +40,10 @@ export const useToasts = create<ToastState>((set, get) => ({
     const duration = DURATION[tone]
     const toast: Toast = { id, message: trimmed, tone, duration, createdAt: Date.now() }
 
-    // Newest on top; drop the oldest when the stack is full.
-    const next = [toast, ...get().toasts.filter((t) => t.message !== trimmed || t.tone !== tone)].slice(
-      0,
-      MAX_STACK,
-    )
+    // One big-win card at a time. A newer win replaces the previous one
+    // instead of stacking a second card on top of it.
+    const held = tone === 'win' ? get().toasts.filter((t) => t.tone !== 'win') : get().toasts
+    const next = [toast, ...held.filter((t) => t.message !== trimmed || t.tone !== tone)].slice(0, MAX_STACK)
     set({ toasts: next })
     setTimeout(() => get().dismiss(id), duration)
   },
@@ -54,4 +54,5 @@ export const toast = {
   info: (m: string) => useToasts.getState().push(m, 'info'),
   success: (m: string) => useToasts.getState().push(m, 'success'),
   error: (m: string) => useToasts.getState().push(m, 'error'),
+  win: (m: string) => useToasts.getState().push(m, 'win'),
 }

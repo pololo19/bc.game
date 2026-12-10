@@ -12,12 +12,16 @@
     "db:seed": "tsx prisma/seed.ts",
     "db:studio": "prisma studio",
     "setup": "prisma db push && tsx prisma/seed.ts",
+    "bots:seed": "tsx --env-file=.env scripts/seed-bots.ts",
+    "bots:export": "tsx --env-file=.env scripts/export-bots.ts",
+    "bots:live": "tsx --env-file=.env scripts/live-bots.ts",
     "verify:rtp": "tsx scripts/rtp-check.ts",
     "verify:chain": "python3 scripts/verify-crash-chain.py"
   },
   "dependencies": {
     "@prisma/client": "^6.2.1",
     "clsx": "^2.1.1",
+    "emoji-picker-react": "^5.1.4",
     "jose": "^5.9.6",
     "lucide-react": "^0.469.0",
     "next": "^15.5.25",

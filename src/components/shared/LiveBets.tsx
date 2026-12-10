@@ -24,6 +24,7 @@ const GAME_LABEL: Record<string, string> = {
   plinko: 'Plinko',
   wheel: 'Wheel',
   crash: 'Crash',
+  trenball: 'Trenball',
 }
 
 export function LiveBets({
@@ -79,10 +80,16 @@ export function LiveBets({
                 </td>
               </tr>
             )}
-            {bets.map((bet) => (
+            {bets.map((bet) => {
+              const big =
+                bet.won && (bet.multiplier >= 10 || Number.parseFloat(bet.profit) >= 250)
+              return (
               <tr
                 key={bet.id}
-                className={race ? 'border-t border-[#1C3452] hover:bg-[#1C3452]/60' : 'animate-rise border-t border-line-soft/60 hover:bg-elevated/40'}
+                className={cn(
+                  race ? 'border-t border-[#1C3452] hover:bg-[#1C3452]/60' : 'animate-rise border-t border-line-soft/60 hover:bg-elevated/40',
+                  big && 'bg-gold/[0.06]',
+                )}
               >
                 <td className="px-4 py-2.5 text-muted">{GAME_LABEL[bet.game] ?? bet.game}</td>
                 <td className={race ? 'max-w-32 truncate px-4 py-2.5 text-white' : 'max-w-32 truncate px-4 py-2.5'}>{bet.username}</td>
@@ -97,7 +104,7 @@ export function LiveBets({
                 <td
                   className={cn(
                     'tabular px-4 py-2.5 text-right font-medium',
-                    bet.won ? 'text-brand' : 'text-faint',
+                    big ? 'text-amber-200' : bet.won ? 'text-brand' : 'text-faint',
                   )}
                 >
                   {formatMultiplier(bet.multiplier)}
@@ -105,13 +112,14 @@ export function LiveBets({
                 <td
                   className={cn(
                     'tabular px-4 py-2.5 text-right font-medium',
-                    bet.won ? 'text-brand' : 'text-faint',
+                    big ? 'text-amber-200' : bet.won ? 'text-brand' : 'text-faint',
                   )}
                 >
                   {bet.won ? `+${bet.profit}` : bet.profit}
                 </td>
               </tr>
-            ))}
+              )
+            })}
           </tbody>
         </table>
       </div>

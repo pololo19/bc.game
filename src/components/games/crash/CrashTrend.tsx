@@ -187,11 +187,11 @@ export function TrendBoard({
     <>
       {/* Headers live outside the scroller so they stay put, and carry the same
           `ID_COLUMN` spacer and `gap-2` the rows do so the columns line up. */}
-      <div className="flex items-center gap-2 border-b border-line-soft px-2.5 py-2 text-[11px] font-medium text-muted">
+      <div className="flex items-center gap-2 border-b border-line-soft bg-[#122b4d]/80 px-2.5 py-2 text-[11px] font-semibold text-muted">
         <span className={cn(ID_COLUMN, 'shrink-0 pl-1.5 text-[10px] text-faint')}>Round</span>
         <span className="grid flex-1 grid-cols-2 text-center">
-          <span>Under {label}</span>
-          <span>{label} and above</span>
+          <span className="text-orange/90">Under {label}</span>
+          <span className="text-brand/90">{label} and above</span>
         </span>
       </div>
 
@@ -213,7 +213,7 @@ export function TrendBoard({
                     // (i + 0.5) / n of the board, which is only true while every
                     // row measures the same.
                     'flex h-7 items-center gap-2 rounded-md',
-                    i % 2 === 1 && 'bg-elevated/25',
+                    i % 2 === 1 && 'bg-[#122b4d]/35',
                   )}
                 >
                   <span

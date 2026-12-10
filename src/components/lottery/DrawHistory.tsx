@@ -30,7 +30,7 @@ export interface LotteryDraw {
 /*  a hash and a timestamp the same way.                                        */
 /* -------------------------------------------------------------------------- */
 
-/** A drawn/picked number. `tone` marks a hit on the player's own ticket. */
+/** A drawn/picked number shaped as a glossy water drop. `tone` marks a hit on the player's own ticket. */
 export function NumberChip({
   value,
   tone = 'brand',
@@ -43,12 +43,14 @@ export function NumberChip({
   return (
     <span
       className={cn(
-        'tabular inline-flex size-8 shrink-0 items-center justify-center rounded-full border text-xs font-bold',
-        tone === 'brand' ? 'border-brand bg-brand text-white' : 'border-line bg-surface text-muted',
+        'relative inline-flex size-8 shrink-0 -rotate-45 items-center justify-center rounded-b-full rounded-tl-full rounded-tr-none border text-xs font-extrabold',
+        tone === 'brand'
+          ? 'border-[#7ce6ff] bg-[radial-gradient(circle_at_30%_30%,#67e8f9_0%,#00bae6_50%,#0284c7_100%)] text-white shadow-[0_4px_12px_rgba(0,186,230,0.4),inset_0_1px_3px_rgba(255,255,255,0.5)]'
+          : 'border-white/10 bg-[#15253d] text-[#94a3b8]',
         className,
       )}
     >
-      {value}
+      <span className="tabular rotate-45">{value}</span>
     </span>
   )
 }

@@ -121,11 +121,11 @@ export async function placeBet(params: {
       const { won, multiplier, outcome } = resolve(spec, claimed.serverSeed, claimed.clientSeed, nonce)
       if (multiplier > MAX_PAYOUT_MULTIPLIER) throw new BetError('Payout exceeds table maximum')
 
-      await debit(tx, userId, currency, wager, 'wager')
+      let balance = await debit(tx, userId, currency, wager, 'wager')
 
       // Multiplier is 2dp; scale through an integer to avoid float drift on payout.
       const payout = (wager * BigInt(Math.round(multiplier * 100))) / 100n
-      if (payout > 0n) await credit(tx, userId, currency, payout, 'payout')
+      if (payout > 0n) balance = await credit(tx, userId, currency, payout, 'payout')
 
       const bet = await tx.bet.create({
         data: {
@@ -143,24 +143,18 @@ export async function placeBet(params: {
         },
       })
 
-      await trackWager(tx, userId, currency, wager)
+      const wagered = await trackWager(tx, userId, currency, wager)
 
       // Rakeback: a share of the edge taken on this bet, credited immediately.
-      const user = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { wagered: true } })
-      const tier = tierFor(user.wagered)
+      const tier = tierFor(wagered)
       let rakeback = 0n
       if (tier.rakeback > 0) {
         rakeback = (wager * BigInt(Math.round(HOUSE_EDGE * tier.rakeback * 1e6))) / 1_000_000n
         if (rakeback > 0n) {
-          await credit(tx, userId, currency, rakeback, 'rakeback', bet.id)
+          balance = await credit(tx, userId, currency, rakeback, 'rakeback', bet.id)
           await tx.user.update({ where: { id: userId }, data: { rakebackPaid: { increment: rakeback } } })
         }
       }
-
-      const balance = await tx.balance.findUniqueOrThrow({
-        where: { userId_currency: { userId, currency } },
-        select: { amount: true },
-      })
 
       return {
         betId: bet.id,
@@ -169,7 +163,7 @@ export async function placeBet(params: {
         payout,
         profit: payout - wager,
         nonce,
-        balance: balance.amount,
+        balance,
         serverSeedHash: claimed.serverSeedHash,
         clientSeed: claimed.clientSeed,
         outcome,

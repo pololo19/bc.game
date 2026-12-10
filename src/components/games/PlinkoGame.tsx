@@ -40,7 +40,7 @@ interface CardHit {
 
 /** Snappy fall that still reads each peg bounce; scales with board height. */
 function dropDuration(rows: PlinkoRows) {
-  return 520 + rows * 72
+  return 280 + rows * 42
 }
 
 export function PlinkoGame() {
@@ -67,14 +67,13 @@ export function PlinkoGame() {
   }, [])
 
   async function play() {
-    const response = await bet({ game: 'plinko', currency, wager, rows, risk })
-    if (!response) return
-
     const prefersReduced =
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
     const durationMs = prefersReduced ? 0 : dropDuration(rows)
+    const response = await bet({ game: 'plinko', currency, wager, rows, risk }, durationMs)
+    if (!response) return
     const path = response.outcome.path as number[]
     const bucket = response.outcome.bucket as number
     const ball: Ball = {
@@ -116,7 +115,7 @@ export function PlinkoGame() {
         setCardHits((prev) => prev.filter((h) => h.id !== hit.id))
       }, clearMs)
       timers.current.push(clearTimer)
-      setHistory((h) => [{ multiplier: response.multiplier, won: response.won }, ...h].slice(0, 12))
+      setHistory((h) => [{ multiplier: response.multiplier, won: response.won }, ...h].slice(0, 30))
     }, durationMs)
     timers.current.push(landTimer)
   }

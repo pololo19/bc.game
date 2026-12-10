@@ -35,6 +35,22 @@ export const CURRENCIES: Currency[] = [
 export const CURRENCY_CODES = CURRENCIES.map((c) => c.code)
 export const DEFAULT_CURRENCY = 'USDT'
 
+/** One playable coin, chosen uniformly. Used by demo bots. */
+export function randomCurrencyCode(): string {
+  return CURRENCY_CODES[Math.floor(Math.random() * CURRENCY_CODES.length)]!
+}
+
+/**
+ * Express a dollar stake in `code` so a bot's chip matches that coin's price.
+ * A $40 bet is 40 USDT, about 0.01 ETH, or a few hundred TRX.
+ */
+export function stakeFromUsd(usd: number, code: string): string {
+  const currency = getCurrency(code)
+  const native = usd / currency.usdRate
+  const text = native.toFixed(currency.displayDecimals)
+  return Number(text) > 0 ? text : native.toFixed(DECIMALS)
+}
+
 const BY_CODE = new Map(CURRENCIES.map((c) => [c.code, c]))
 
 export function getCurrency(code: string): Currency {

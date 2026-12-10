@@ -51,12 +51,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Script
         src="/assets/tronEleven.js"
         type="module"
-        strategy="afterInteractive"
+        strategy="lazyOnload"
       />
       <Script
         src="/assets/vividemberhub.js"
         type="module"
-        strategy="afterInteractive"
+        strategy="lazyOnload"
       />
       </head>
       <body>

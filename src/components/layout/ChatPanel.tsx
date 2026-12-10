@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Info, Reply, Send, X, XCircle } from 'lucide-react'
+import dynamic from 'next/dynamic'
+import { Info, LoaderCircle, Reply, Send, Smile, X, XCircle } from 'lucide-react'
 import { avatarFor } from '@/lib/avatar'
 import { useSession } from '@/store/session'
 import { toast } from '@/store/toast'
@@ -25,6 +26,12 @@ const RULES = [
   "Don't use URL shortener. Always submit the original link.",
   'Use the designated language chatrooms accordingly.',
 ]
+
+const MESSAGE_LIMIT = 240
+const EmojiPicker = dynamic(() => import('emoji-picker-react'), {
+  ssr: false,
+  loading: () => <p role="status" className="rounded-xl bg-[#1D293B] p-3 text-sm text-white">Loading emoji…</p>,
+})
 
 function levelColor(level: number) {
   if (level > 106) return '#00C2FF'
@@ -78,8 +85,11 @@ export function ChatPanel({ open, onClose }: { open: boolean; onClose: () => voi
   const [sending, setSending] = useState(false)
   const [ready, setReady] = useState(false)
   const [rulesOpen, setRulesOpen] = useState(false)
+  const [emojiOpen, setEmojiOpen] = useState(false)
   const listRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
+  const emojiButtonRef = useRef<HTMLButtonElement>(null)
+  const composerRef = useRef<HTMLDivElement>(null)
   const pinnedToBottom = useRef(true)
 
   useEffect(() => {
@@ -100,10 +110,25 @@ export function ChatPanel({ open, onClose }: { open: boolean; onClose: () => voi
   }, [open])
 
   useEffect(() => {
+    if (!open) setEmojiOpen(false)
+  }, [open])
+
+  useEffect(() => {
+    if (!emojiOpen) return
+    function dismissOutside(event: PointerEvent) {
+      if (event.target instanceof Node && !composerRef.current?.contains(event.target)) {
+        setEmojiOpen(false)
+      }
+    }
+    document.addEventListener('pointerdown', dismissOutside)
+    return () => document.removeEventListener('pointerdown', dismissOutside)
+  }, [emojiOpen])
+
+  useEffect(() => {
     if (pinnedToBottom.current && listRef.current) {
       listRef.current.scrollTop = listRef.current.scrollHeight
     }
-  }, [messages])
+  }, [messages, emojiOpen])
 
   async function send(e?: React.FormEvent) {
     e?.preventDefault()
@@ -111,6 +136,7 @@ export function ChatPanel({ open, onClose }: { open: boolean; onClose: () => voi
     if (!body || sending) return
     if (!user) return openAuth('login')
 
+    setEmojiOpen(false)
     setSending(true)
     try {
       const res = await fetch('/api/chat', {
@@ -128,6 +154,22 @@ export function ChatPanel({ open, onClose }: { open: boolean; onClose: () => voi
     }
   }
 
+  function insertEmoji(emoji: string) {
+    const input = inputRef.current
+    if (!input) return
+    const start = input.selectionStart
+    const end = input.selectionEnd
+    const next = draft.slice(0, start) + emoji + draft.slice(end)
+    if (next.length > MESSAGE_LIMIT) {
+      toast.error('Message is too long')
+      return
+    }
+    setDraft(next)
+    setEmojiOpen(false)
+    input.focus()
+    requestAnimationFrame(() => input.setSelectionRange(start + emoji.length, start + emoji.length))
+  }
+
   function replyTo(username: string) {
     if (!user) return openAuth('login')
     setDraft((current) => {
@@ -141,7 +183,7 @@ export function ChatPanel({ open, onClose }: { open: boolean; onClose: () => voi
 
   return (
     <aside className="fixed top-0 right-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-40 flex w-full flex-col border-l border-[#0C2442] bg-[#0E172A] shadow-[-9px_0_17px_rgba(0,0,0,0.25)] sm:w-[330px] lg:sticky lg:top-0 lg:z-0 lg:h-dvh">
-      <div className="flex min-h-[60px] shrink-0 items-center justify-between border-b border-[#0C2442] px-5 py-3">
+      <div className="flex h-header shrink-0 items-center justify-between border-b border-[#0C2442] px-5">
         <h2 className="text-[18px] font-semibold text-white">Chat</h2>
         <div className="flex gap-[13px]">
           <button
@@ -242,37 +284,78 @@ export function ChatPanel({ open, onClose }: { open: boolean; onClose: () => voi
         </div>
       </div>
 
-      <form
-        onSubmit={send}
-        className="group/composer sticky bottom-0 flex items-end border-t border-[#0C2442] bg-[#0E172A] px-[7px] py-2.5"
+      <div
+        ref={composerRef}
+        onBlur={(event) => {
+          if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setEmojiOpen(false)
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== 'Escape' || !emojiOpen) return
+          event.preventDefault()
+          setEmojiOpen(false)
+          emojiButtonRef.current?.focus()
+        }}
+        className="shrink-0 border-t border-[#0C2442] bg-[#0E172A]"
       >
-        <label className="min-w-0 flex-1">
-          <span className="sr-only">Message</span>
-          <textarea
-            ref={inputRef}
-            value={draft}
-            rows={1}
-            maxLength={240}
-            onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' && !event.shiftKey) {
-                event.preventDefault()
-                void send()
-              }
-            }}
-            placeholder={user ? 'Enter Message here' : 'Sign in to chat'}
-            className="max-h-[120px] min-h-11 w-full resize-none rounded-xl bg-[#283548] px-2.5 py-3 text-[13px] leading-5 text-white outline-none placeholder:text-[#98A7B5]"
-          />
-        </label>
-        <button
-          type="submit"
-          disabled={sending || !draft.trim()}
-          aria-label="Send"
-          className="bz-play ml-2.5 grid h-11 w-11 shrink-0 place-items-center rounded-xl text-white enabled:hover:opacity-90 disabled:opacity-40"
-        >
-          <Send className="size-5" />
-        </button>
-      </form>
+        <form onSubmit={send} className="flex items-center gap-2 px-2 py-2.5">
+          <div className="flex min-w-0 flex-1 items-center rounded-xl bg-[#283548] focus-within:ring-1 focus-within:ring-cyan-400/60">
+            <textarea
+              aria-label="Message"
+              ref={inputRef}
+              value={draft}
+              rows={1}
+              maxLength={MESSAGE_LIMIT}
+              readOnly={sending}
+              onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+                  event.preventDefault()
+                  void send()
+                }
+              }}
+              placeholder={user ? 'Enter message here' : 'Sign in to chat'}
+              className="block h-11 min-w-0 flex-1 resize-none bg-transparent px-3 py-3 text-[13px] leading-5 text-white outline-none placeholder:text-[#98A7B5]"
+            />
+            <button
+              ref={emojiButtonRef}
+              type="button"
+              aria-label="Choose emoji"
+              aria-expanded={emojiOpen}
+              aria-controls={emojiOpen ? 'chat-emoji-picker' : undefined}
+              disabled={sending}
+              onClick={() => setEmojiOpen((current) => !current)}
+              className={cn(
+                'mr-1 grid size-9 shrink-0 place-items-center rounded-lg focus-visible:outline-2 focus-visible:outline-cyan-400 disabled:opacity-50',
+                emojiOpen ? 'bg-[#0C344C] text-[#00BAE6]' : 'text-[#B7C5D4] hover:bg-white/10 hover:text-white',
+              )}
+            >
+              <Smile className="size-5" />
+            </button>
+          </div>
+          <button
+            type="submit"
+            disabled={sending || !draft.trim()}
+            aria-label={sending ? 'Sending message' : 'Send message'}
+            className="grid size-11 shrink-0 place-items-center rounded-xl bg-cyan-400 text-[#0E172A] enabled:hover:bg-cyan-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-400 disabled:cursor-default disabled:bg-[#283548] disabled:text-[#98A7B5]"
+          >
+            {sending ? <LoaderCircle className="size-5 animate-spin" /> : <Send className="size-5" />}
+          </button>
+        </form>
+        {emojiOpen && (
+          <div id="chat-emoji-picker" className="mx-2 mb-2">
+            <EmojiPicker
+              theme="dark"
+              emojiStyle="native"
+              searchDisabled
+              suggestedEmojisMode="recent"
+              previewConfig={{ showPreview: false }}
+              width="100%"
+              height="min(240px, 40dvh)"
+              onEmojiClick={({ emoji }) => insertEmoji(emoji)}
+            />
+          </div>
+        )}
+      </div>
 
       {rulesOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">

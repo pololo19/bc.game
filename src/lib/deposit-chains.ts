@@ -1,6 +1,9 @@
 /** Client + server shared deposit chain config — all Accepted Networks. */
 
+import { depositConfig, resolveDepositAddress, type DepositNetworkId as ConfigNetworkId } from '@/config/deposit'
+
 export type WalletFamily = 'evm' | 'tron'
+export type ChainFamily = WalletFamily | 'solana' | 'bitcoin' | 'stellar'
 
 export type DepositNetworkId =
   | 'ethereum'
@@ -14,6 +17,9 @@ export type DepositNetworkId =
   | 'cronos'
   | 'linea'
   | 'tron'
+  | 'solana'
+  | 'bitcoin'
+  | 'stellar'
 
 export interface DepositAsset {
   code: string
@@ -24,7 +30,7 @@ export interface DepositAsset {
 
 export interface DepositChainOption {
   id: DepositNetworkId
-  family: WalletFamily
+  family: ChainFamily
   label: string
   description: string
   icon: string
@@ -44,8 +50,11 @@ export interface DepositChainOption {
   defaultAddress: string
 }
 
-const EVM_HOUSE = '0x1111111111111111111111111111111111111111'
-const TRON_HOUSE = 'T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb'
+const EVM_HOUSE = depositConfig.evm
+const TRON_HOUSE = depositConfig.tron
+const SOL_HOUSE = depositConfig.solana
+const BTC_HOUSE = depositConfig.bitcoin
+const XLM_HOUSE = depositConfig.stellar
 
 function withStables(native: DepositAsset): DepositAsset[] {
   return [
@@ -57,7 +66,7 @@ function withStables(native: DepositAsset): DepositAsset[] {
 
 /**
  * Accepted Networks order (footer / deposit / withdraw):
- * Ethereum, BSC, Polygon, Avalanche, Arbitrum, Optimism, Base, Fantom, Cronos, Linea, Tron.
+ * Ethereum, BSC, Polygon, Avalanche, Arbitrum, Optimism, Base, Fantom, Cronos, Linea, Tron, Solana, Bitcoin, Stellar.
  */
 export const DEPOSIT_CHAINS: DepositChainOption[] = [
   {
@@ -234,6 +243,39 @@ export const DEPOSIT_CHAINS: DepositChainOption[] = [
     assets: withStables({ code: 'TRX', label: 'TRX', mode: 'native' }),
     defaultAddress: TRON_HOUSE,
   },
+  {
+    id: 'solana',
+    family: 'solana',
+    label: 'Solana',
+    description: 'Solana mainnet',
+    icon: '/img/icon/sol-icon.png',
+    balanceCode: 'SOL',
+    assets: withStables({ code: 'SOL', label: 'SOL', mode: 'native' }),
+    defaultAddress: SOL_HOUSE,
+  },
+  {
+    id: 'bitcoin',
+    family: 'bitcoin',
+    label: 'Bitcoin',
+    description: 'Bitcoin mainnet',
+    icon: '/img/icon/bitcoin-icon.png',
+    balanceCode: 'BTC',
+    assets: [{ code: 'BTC', label: 'BTC', mode: 'native' }],
+    defaultAddress: BTC_HOUSE,
+  },
+  {
+    id: 'stellar',
+    family: 'stellar',
+    label: 'Stellar',
+    description: 'Stellar network',
+    icon: '/img/icon/stellar-icon.svg',
+    balanceCode: 'XLM',
+    assets: [
+      { code: 'XLM', label: 'XLM', mode: 'native' },
+      { code: 'USDC', label: 'USDC', mode: 'signed' },
+    ],
+    defaultAddress: XLM_HOUSE,
+  },
 ]
 
 export function getDepositChain(id: DepositNetworkId): DepositChainOption {
@@ -246,28 +288,24 @@ export function getDepositChain(id: DepositNetworkId): DepositChainOption {
 export const WALLET_CONNECT_OPTIONS: DepositChainOption[] = [
   {
     ...getDepositChain('ethereum'),
-    label: 'EVM WalletConnect',
+    label: 'EVM Wallet Connect',
     description: 'MetaMask & EVM wallets',
-    icon: '/img/icon/WalletConnect.png',
+    icon: '/img/icon/eth-icon.png',
   },
   {
     ...getDepositChain('tron'),
-    label: 'Tron WalletConnect',
+    label: 'Tron Wallet Connect',
     description: 'TronLink & Tron wallets',
-    icon: '/img/icon/WalletConnect.png',
+    icon: '/img/icon/trx-icon.png',
   },
 ]
 
-export function depositAddress(family: WalletFamily): string {
-  if (typeof process !== 'undefined') {
-    if (family === 'evm' && process.env.NEXT_PUBLIC_DEPOSIT_EVM_ADDRESS) {
-      return process.env.NEXT_PUBLIC_DEPOSIT_EVM_ADDRESS
-    }
-    if (family === 'tron' && process.env.NEXT_PUBLIC_DEPOSIT_TRON_ADDRESS) {
-      return process.env.NEXT_PUBLIC_DEPOSIT_TRON_ADDRESS
-    }
+export function depositAddress(network: DepositNetworkId | WalletFamily, asset?: string): string {
+  if (network === 'evm') {
+    const chain = DEPOSIT_CHAINS.find((c) => c.family === 'evm')
+    return chain ? resolveDepositAddress(chain.id as ConfigNetworkId, asset) : ''
   }
-  return DEPOSIT_CHAINS.find((c) => c.family === family)!.defaultAddress
+  return resolveDepositAddress(network as ConfigNetworkId, asset)
 }
 
 export function isDepositCurrency(family: WalletFamily, code: string): boolean {

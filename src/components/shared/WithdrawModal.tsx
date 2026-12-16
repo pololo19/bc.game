@@ -49,6 +49,7 @@ export function WithdrawModal() {
   const [verified, setVerified] = useState(false)
   const [proof, setProof] = useState<{ message: string; signature: string } | null>(null)
   const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   const available = balances[currency] ?? '0'
   const assets = wallet ? withdrawalAssets(wallet.family) : []
@@ -62,6 +63,7 @@ export function WithdrawModal() {
       setVerified(false)
       setProof(null)
       setBusy(false)
+      setError(null)
     }
   }, [withdrawOpen])
 
@@ -135,6 +137,7 @@ export function WithdrawModal() {
     }
 
     setBusy(true)
+    setError(null)
     try {
       const res = await fetch('/api/wallet/withdraw', {
         method: 'POST',
@@ -155,7 +158,9 @@ export function WithdrawModal() {
       await refresh()
       closeWithdraw()
     } catch (err) {
-      toast.error((err as Error).message)
+      const msg = (err as Error).message
+      setError(msg)
+      toast.error(msg)
     } finally {
       setBusy(false)
     }
@@ -297,6 +302,12 @@ export function WithdrawModal() {
                   Your wallet must sign a one-time challenge before funds can leave this account.
                 </p>
               </div>
+
+              {error && (
+                <p className="rounded-lg border border-danger/35 bg-danger/10 px-3 py-2 text-xs font-medium text-danger">
+                  {error}
+                </p>
+              )}
 
               <Button
                 size="lg"

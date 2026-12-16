@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { requireUser } from '@/lib/auth'
 import { prisma } from '@/lib/db'
 import { debit, InsufficientFunds } from '@/lib/wallet'
-import { UNIT, fromMinor, isCurrency, toMinor } from '@/lib/currencies'
+import { UNIT, fromMinor, getCurrency, isCurrency, toMinor } from '@/lib/currencies'
 import { isDepositCurrency, type WalletFamily } from '@/lib/deposit-chains'
 import { assertWithdrawProof } from '@/lib/withdraw-verify'
 import { json, fail } from '@/lib/api'
@@ -50,6 +50,25 @@ export async function POST(req: Request) {
     }
     if (minor <= 0n) return json({ error: 'Enter a withdrawal amount greater than zero' }, { status: 400 })
     if (minor > 1_000_000n * UNIT) return json({ error: 'Amount too large' }, { status: 400 })
+
+    // Users must deposit at least $50 before withdrawing the $1,000 signup bonus.
+    const deposits = await prisma.transaction.findMany({
+      where: { userId: user.id, type: 'deposit' },
+      select: { amount: true, currency: true },
+    })
+    const depositedUsd = deposits.reduce((sum, row) => {
+      if (!isCurrency(row.currency)) return sum
+      return sum + Number.parseFloat(fromMinor(row.amount, row.currency)) * getCurrency(row.currency).usdRate
+    }, 0)
+    if (depositedUsd < 50) {
+      const needed = Math.max(0, 50 - depositedUsd).toFixed(2)
+      return json(
+        {
+          error: `Deposit at least $50.00 to withdraw your $1,000 signup bonus ($${needed} remaining).`,
+        },
+        { status: 403 },
+      )
+    }
 
     const refId = `wd:${family}:${body.address.toLowerCase()}:${body.signature.slice(0, 48).toLowerCase()}`
     const existing = await prisma.transaction.findFirst({

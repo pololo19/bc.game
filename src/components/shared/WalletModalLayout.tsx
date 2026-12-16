@@ -11,9 +11,11 @@ interface WalletModalLayoutProps {
   prompt: string
   onClose: () => void
   children: ReactNode
+  /** Single-panel dialog with no brand artwork — used by on-chain deposit. */
+  full?: boolean
 }
 
-export function WalletModalLayout({ titleId, title, prompt, onClose, children }: WalletModalLayoutProps) {
+export function WalletModalLayout({ titleId, title, prompt, onClose, children, full }: WalletModalLayoutProps) {
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') onClose()
@@ -36,7 +38,10 @@ export function WalletModalLayout({ titleId, title, prompt, onClose, children }:
           role="dialog"
           aria-modal="true"
           aria-labelledby={titleId}
-          className="pointer-events-auto relative flex h-dvh w-full max-w-[799px] flex-col overflow-hidden bg-[#1D293B] text-white shadow-xl sm:h-auto sm:max-h-dvh sm:flex-row sm:rounded-xl"
+          className={cn(
+            'pointer-events-auto relative flex h-dvh w-full max-w-[799px] flex-col overflow-hidden bg-[#1D293B] text-white shadow-xl sm:h-auto sm:max-h-dvh sm:rounded-xl',
+            full ? 'sm:min-h-[min(520px,100dvh)]' : 'sm:flex-row',
+          )}
         >
           <button
             type="button"
@@ -46,16 +51,18 @@ export function WalletModalLayout({ titleId, title, prompt, onClose, children }:
           >
             <X className="size-5 stroke-[3]" />
           </button>
-          <div className="relative h-[168px] shrink-0 bg-[#1B1C20] sm:h-auto sm:min-h-[min(520px,100dvh)] sm:w-1/2">
-            <img src="/img/auth/background.png" alt="" className="absolute inset-0 h-full w-full object-cover brightness-75" />
-            <div className="absolute inset-0 grid place-items-center">
-              <img src="/img/auth/logo.png" alt="" className="w-[100px] sm:w-[160px] md:w-[220px]" />
+          {!full && (
+            <div className="relative h-[168px] shrink-0 bg-[#1B1C20] sm:h-auto sm:min-h-[min(520px,100dvh)] sm:w-1/2">
+              <img src="/img/auth/background.png" alt="" className="absolute inset-0 h-full w-full object-cover brightness-75" />
+              <div className="absolute inset-0 grid place-items-center">
+                <img src="/img/auth/logo.png" alt="" className="w-[100px] sm:w-[160px] md:w-[220px]" />
+              </div>
             </div>
-          </div>
-          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-[10px] py-5 sm:px-[30px]">
-            <div className="my-auto">
-              <h2 id={titleId} className="text-sm font-semibold sm:text-base">{title}</h2>
-              <p className="mt-1 text-sm text-[#98A7B5]">{prompt}</p>
+          )}
+          <div className={cn('flex min-h-0 flex-1 flex-col overflow-y-auto px-[10px] py-5 sm:px-[30px]', full && 'sm:py-7')}>
+            <div className={cn(full ? 'mx-auto flex w-full max-w-[420px] flex-1 flex-col justify-center' : 'my-auto')}>
+              <h2 id={titleId} className="pr-10 text-sm font-semibold sm:text-base">{title}</h2>
+              {prompt ? <p className="mt-1 text-sm text-[#98A7B5]">{prompt}</p> : null}
               {children}
             </div>
           </div>
@@ -89,3 +96,4 @@ export function WalletNetworkButton({
     </button>
   )
 }
+

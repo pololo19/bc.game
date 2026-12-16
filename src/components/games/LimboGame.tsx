@@ -138,7 +138,7 @@ export function LimboGame() {
 
   const winChance = useMemo(() => 99 / targetMultiplier, [targetMultiplier])
   const profit = useMemo(
-    () => ((Number(wager) || 0) * targetMultiplier - (Number(wager) || 0)).toFixed(4),
+    () => ((Number(wager) || 0) * targetMultiplier - (Number(wager) || 0)).toFixed(2),
     [wager, targetMultiplier],
   )
 

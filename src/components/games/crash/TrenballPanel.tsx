@@ -13,8 +13,8 @@ import {
   trenballPayout,
   type TrenballPick,
 } from '@/lib/games/trenball'
-import { CURRENCIES, fromMinor, toMinor } from '@/lib/currencies'
-import { displayedBalance, useSession } from '@/store/session'
+import { CURRENCIES, fromMinor, toMinor, toUsdMinor, usdToStake } from '@/lib/currencies'
+import { displayedBalanceUsd, useSession } from '@/store/session'
 import { cn } from '@/lib/utils'
 
 /*
@@ -144,7 +144,7 @@ export function TrenballPanel({
   const inFlight = useRef(new Set<TrenballPick>())
 
   const config = CURRENCIES.find((c) => c.code === currency) ?? CURRENCIES[0]
-  const balanceMinor = parseMinor(balances[currency] ?? '0') ?? 0n
+  const balanceMinor = toUsdMinor(parseMinor(balances[currency] ?? '0') ?? 0n, currency)
   const stakeMinor = parseMinor(stake)
   const overBalance = stakeMinor !== null && stakeMinor > balanceMinor
   const stakeUsable = stakeMinor !== null && stakeMinor > 0n
@@ -166,14 +166,13 @@ export function TrenballPanel({
 
   function adjust(fn: (n: bigint) => bigint): void {
     const next = fn(stakeMinor ?? 0n)
-    setStake(fromMinor(next < 0n ? 0n : next, currency))
+    setStake(fromMinor(next < 0n ? 0n : next, 'USDT'))
   }
 
-  /** What a winning ticket returns at the CURRENT stake, priced exactly as the
-   *  engine settles it — same BigInt path, not a rounded display multiplier. */
+  /** Potential win in USD at the current USD stake. */
   function potential(pick: TrenballPick): string | null {
     if (stakeMinor === null || stakeMinor <= 0n) return null
-    return fromMinor(trenballPayout(stakeMinor, pick), currency)
+    return fromMinor(trenballPayout(stakeMinor, pick), 'USDT')
   }
 
   function reasonFor(pick: TrenballPick): string {
@@ -181,13 +180,15 @@ export function TrenballPanel({
     const rides = forNext ? ' Goes in when the next betting window opens.' : ''
     const win = `Wins when ${PICK_WINS[pick]}. Pays ${price} (exactly ${trenballMultiplier(pick).toFixed(6)}x).${rides}`
     if (queued.has(pick)) {
-      return `Queued for the next round at ${queued.get(pick)} ${currency} — tap to cancel. ${win}`
+      const queuedNative = queued.get(pick) ?? '0'
+      const queuedUsd = fromMinor(toUsdMinor(parseMinor(queuedNative) ?? 0n, currency), 'USDT')
+      return `Queued for the next round at $${queuedUsd} — tap to cancel. ${win}`
     }
-    if (backed.has(pick)) return `Already backed for ${backed.get(pick)} ${currency} this round. ${win}`
+    if (backed.has(pick)) return `Already backed this round. ${win}`
     if (!stakeUsable) return `Enter a stake first. ${win}`
-    if (overBalance) return `Not enough ${currency}. ${win}`
+    if (overBalance) return `Not enough balance. ${win}`
     const payout = potential(pick)
-    return payout === null ? win : `${win} ${stake} ${currency} returns ${payout} ${currency}.`
+    return payout === null ? win : `${win} $${stake} returns $${payout}.`
   }
 
   async function place(pick: TrenballPick): Promise<void> {
@@ -196,7 +197,7 @@ export function TrenballPanel({
     inFlight.current.add(pick)
     setPending(new Set(inFlight.current))
     try {
-      await onBet({ stake, pick })
+      await onBet({ stake: usdToStake(stake, currency), pick })
     } finally {
       inFlight.current.delete(pick)
       setPending(new Set(inFlight.current))
@@ -209,9 +210,7 @@ export function TrenballPanel({
       <div>
         <div className="mb-1.5 flex items-center justify-between text-xs font-medium text-muted">
           <span>Bet amount</span>
-          <span className="tabular text-faint">
-            {displayedBalance(session, currency)} {currency}
-          </span>
+          <span className="tabular text-faint">{displayedBalanceUsd(session, currency)}</span>
         </div>
         <div
           className={cn(
@@ -219,19 +218,17 @@ export function TrenballPanel({
             overBalance ? 'border-danger/60' : 'border-line',
           )}
         >
+          <span className="shrink-0 font-bold text-brand">$</span>
           <input
             type="number"
             inputMode="decimal"
             min={0}
-            step="any"
+            step="0.01"
             value={stake}
             onChange={(e) => setStake(e.target.value)}
             aria-label="Trenball bet amount"
             className="tabular no-spin h-10 w-full min-w-0 bg-transparent text-sm outline-none"
           />
-          <span className="shrink-0 font-bold" style={{ color: config.color }}>
-            {config.symbol}
-          </span>
           <button type="button" onClick={() => adjust((n) => n / 2n)} className={INPUT_BUTTON}>
             ½
           </button>
@@ -239,7 +236,7 @@ export function TrenballPanel({
             2×
           </button>
         </div>
-        {overBalance && <p className="mt-1 text-xs text-danger">Not enough {currency}</p>}
+        {overBalance && <p className="mt-1 text-xs text-danger">Not enough balance</p>}
       </div>
 
       <div className="grid grid-cols-4 gap-2">

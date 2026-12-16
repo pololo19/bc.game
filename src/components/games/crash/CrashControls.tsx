@@ -15,8 +15,8 @@ import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
 import { Tabs } from '@/components/ui/Tabs'
 import { HOUSE_EDGE } from '@/lib/constants'
-import { CURRENCIES, DECIMALS, fromMinor, toMinor } from '@/lib/currencies'
-import { displayedBalance, useSession } from '@/store/session'
+import { CURRENCIES, DECIMALS, fromMinor, toMinor, toUsdMinor, usdMinorToNativeMinor } from '@/lib/currencies'
+import { displayedBalanceUsd, useSession } from '@/store/session'
 import { cn, formatMultiplier } from '@/lib/utils'
 
 /*
@@ -274,24 +274,17 @@ export function CrashControls({
   const user = useSession((s) => s.user)
   const balances = useSession((s) => s.balances)
   const currency = useSession((s) => s.currency)
-  const visibleBalance = useSession((s) => displayedBalance(s, s.currency))
+  const visibleBalance = useSession((s) => displayedBalanceUsd(s, s.currency))
   const openAuth = useSession((s) => s.openAuth)
 
   const config = useMemo(
     () => CURRENCIES.find((c) => c.code === currency) ?? CURRENCIES[0],
     [currency],
   )
-  /** Smallest amount this currency can show — the stake quantum. */
-  const step = useMemo(
-    () => 10n ** BigInt(DECIMALS - config.displayDecimals),
-    [config.displayDecimals],
-  )
-  /** A friendly ± increment for the amount stepper, scaled to the coin. */
-  const amountStep = useMemo(() => {
-    if (config.displayDecimals >= 6) return toMinor('0.001')
-    if (config.displayDecimals >= 4) return toMinor('0.01')
-    return toMinor('1')
-  }, [config.displayDecimals])
+  /** USD stake quantum (2dp) — players bet in dollars, converted at place time. */
+  const step = useMemo(() => 10n ** BigInt(DECIMALS - 2), [])
+  /** A friendly ± increment for the USD amount stepper. */
+  const amountStep = useMemo(() => toMinor('1'), [])
 
   const [stakeText, setStakeText] = useState('1')
   const [cashoutText, setCashoutText] = useState('2.00')
@@ -335,7 +328,10 @@ export function CrashControls({
   /** The outcome object we have already folded in, so we never count it twice. */
   const settledOutcome = useRef<Props['lastOutcome']>(null)
 
-  const balanceMinor = useMemo(() => parseMinor(balances[currency] ?? '0') ?? 0n, [balances, currency])
+  const balanceMinor = useMemo(() => {
+    const native = parseMinor(balances[currency] ?? '0') ?? 0n
+    return toUsdMinor(native, currency)
+  }, [balances, currency])
   const stakeMinor = parseMinor(stakeText)
   const cashout = parseCashout(cashoutText)
   const overBalance = stakeMinor !== null && stakeMinor > balanceMinor
@@ -391,7 +387,8 @@ export function CrashControls({
       settledOutcome.current = outcome
 
       const staked = e.pendingStake
-      const delta = (parseMinor(outcome.payout) ?? 0n) - staked
+      const payoutUsd = toUsdMinor(parseMinor(outcome.payout) ?? 0n, latest.current.currency)
+      const delta = payoutUsd - staked
       e.completed += 1
       e.profit += delta
 
@@ -452,7 +449,7 @@ export function CrashControls({
     e.pendingRound = latest.current.roundId
     publish()
     const ok = await latest.current.onBet({
-      stake: fromMinor(stake, latest.current.currency),
+      stake: fromMinor(usdMinorToNativeMinor(stake, latest.current.currency), latest.current.currency),
       autoCashout: e.autoCashout,
     })
     // A Stop→Start during the round-trip installs a *new* engine object; the
@@ -532,7 +529,7 @@ export function CrashControls({
   function adjustStake(fn: (value: bigint) => bigint) {
     const current = stakeMinor ?? 0n
     const next = fn(current)
-    setStakeText(fromMinor(next < 0n ? 0n : next, config.code))
+    setStakeText(fromMinor(next < 0n ? 0n : next, 'USDT'))
   }
 
   function adjustCashout(delta: number) {
@@ -548,7 +545,7 @@ export function CrashControls({
       return
     }
     if (stakeMinor > balanceMinor) {
-      setBetStatus({ message: `Not enough ${config.code}`, tone: 'error' })
+      setBetStatus({ message: 'Not enough balance', tone: 'error' })
       return
     }
     if (confirmLarge && balanceMinor > 0n && stakeMinor * LARGE_BET_DIVISOR > balanceMinor && !armed) {
@@ -556,7 +553,10 @@ export function CrashControls({
       return
     }
     setArmed(false)
-    await onBet({ stake: fromMinor(clampStake(stakeMinor, step), config.code), autoCashout: cashout })
+    await onBet({
+      stake: fromMinor(usdMinorToNativeMinor(clampStake(stakeMinor, step), config.code), config.code),
+      autoCashout: cashout,
+    })
   }
 
   function startAuto(script: ScriptKind = 'Custom') {
@@ -572,7 +572,7 @@ export function CrashControls({
       return
     }
     if (stakeMinor > balanceMinor) {
-      setBetStatus({ message: `Not enough ${config.code}`, tone: 'error' })
+      setBetStatus({ message: 'Not enough balance', tone: 'error' })
       return
     }
     const base = clampStake(stakeMinor, step)
@@ -614,7 +614,7 @@ export function CrashControls({
 
   const profitOnWin =
     stakeMinor !== null && cashout !== null
-      ? fromMinor(payoutOf(stakeMinor, cashout) - stakeMinor, config.code)
+      ? fromMinor(payoutOf(stakeMinor, cashout) - stakeMinor, 'USDT')
       : null
 
   const manualLabel = queued
@@ -659,7 +659,7 @@ export function CrashControls({
       onClick={() => onCancelQueue?.()}
     >
       <span className="tabular text-sm font-bold">
-        {fromMinor(parseMinor(queuedStake ?? stakeText) ?? 0n, config.code)} {config.code} Bet Queued
+        {queuedStake ? fromMinor(toUsdMinor(parseMinor(queuedStake) ?? 0n, config.code), 'USDT') : stakeText} USD Bet Queued
       </span>
       <span className="text-xs font-medium">Click to cancel</span>
     </Button>
@@ -681,9 +681,7 @@ export function CrashControls({
         <div>
           <div className="mb-1.5 flex items-center justify-between text-xs font-medium text-muted">
             <span>Bet Amount</span>
-            <span className="tabular text-faint">
-              {visibleBalance} {config.code}
-            </span>
+            <span className="tabular text-faint">{visibleBalance}</span>
           </div>
           <div
             className={cn(
@@ -699,9 +697,7 @@ export function CrashControls({
               onChange={(e) => setStakeText(sanitiseDecimal(e.target.value))}
               className="tabular h-10 w-full min-w-0 bg-transparent text-sm outline-none disabled:opacity-60"
             />
-            <span className="shrink-0 pr-0.5 font-bold" style={{ color: config.color }}>
-              {config.symbol}
-            </span>
+            <span className="shrink-0 pr-0.5 font-bold text-brand">$</span>
             <button
               type="button"
               onClick={() => adjustStake((v) => v / 2n)}
@@ -730,12 +726,12 @@ export function CrashControls({
               </IconButton>
             </div>
           </div>
-          {overBalance && <p className="mt-1 text-xs text-danger">Not enough {config.code}</p>}
+          {overBalance && <p className="mt-1 text-xs text-danger">Not enough balance</p>}
           {showProfit && profitOnWin !== null && mode === 'manual' && (
             <p className="mt-1 text-xs text-muted">
               Profit on win{' '}
               <span className="tabular font-semibold text-ink">
-                {profitOnWin} {config.code}
+                ${profitOnWin}
               </span>
             </p>
           )}
@@ -923,12 +919,12 @@ export function CrashControls({
             <Stat label="Bets left" value={auto.limited ? String(auto.remaining) : '∞'} />
             <Stat
               label="Profit"
-              value={fromMinor(auto.profit, auto.currency || config.code)}
+              value={fromMinor(auto.profit, 'USDT')}
               tone={auto.profit > 0n ? 'brand' : auto.profit < 0n ? 'danger' : 'ink'}
             />
             <Stat
               label="Next bet"
-              value={fromMinor(auto.nextStake > 0n ? auto.nextStake : stakeMinor ?? 0n, auto.currency || config.code)}
+              value={fromMinor(auto.nextStake > 0n ? auto.nextStake : stakeMinor ?? 0n, 'USDT')}
             />
           </div>
 

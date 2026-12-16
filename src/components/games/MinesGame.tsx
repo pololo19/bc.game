@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { BetControls } from '@/components/shared/BetControls'
+import { formatUsdAmount, getCurrency, usdToStake } from '@/lib/currencies'
 import { GameFrame } from './GameFrame'
 import { MinesBoard } from './MinesBoard'
 import { Button } from '@/components/ui/Button'
@@ -71,7 +72,8 @@ export function MinesGame() {
 
   async function start() {
     if (busy || active) return
-    await call('/api/mines/start', { currency, wager, mineCount }, holdWager(currency, wager))
+    const nativeWager = usdToStake(wager, currency)
+    await call('/api/mines/start', { currency, wager: nativeWager, mineCount }, holdWager(currency, nativeWager))
   }
 
   async function reveal(tile: number) {
@@ -86,7 +88,7 @@ export function MinesGame() {
 
   const profit = useMemo(() => {
     const target = minesMultiplier(mineCount, 1)
-    return ((Number(wager) || 0) * target - (Number(wager) || 0)).toFixed(4)
+    return ((Number(wager) || 0) * target - (Number(wager) || 0)).toFixed(2)
   }, [wager, mineCount])
 
   const revealed = game?.revealed ?? []
@@ -145,7 +147,7 @@ export function MinesGame() {
               >
                 {revealed.length === 0
                   ? 'Pick a tile first'
-                  : `Cash out ${(Number(game.wager) * game.multiplier).toFixed(4)}`}
+                  : `Cash out ${formatUsdAmount(Number(game.wager) * game.multiplier * getCurrency(game.currency).usdRate)}`}
               </Button>
             ) : null
           }

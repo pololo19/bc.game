@@ -55,16 +55,16 @@ export function LiveBets({
   return (
     <section className={race ? 'w-full' : 'panel overflow-hidden'}>
       <header className={race ? 'mb-4 flex items-center gap-2' : 'flex items-center gap-2 border-b border-line-soft px-4 py-3'}>
-        {!race && <span className="size-2 animate-pulse rounded-full bg-brand" aria-hidden />}
-        <h2 className={race ? 'text-base font-semibold text-white sm:text-xl' : 'text-sm font-semibold'}>
-          {race ? 'Latest bet & Race' : 'Live Bets'}
+        <span className="live-dot" aria-hidden />
+        <h2 className={race ? 'section-title text-base sm:text-xl' : 'text-sm font-semibold'}>
+          {race ? 'Latest Bets' : 'Live Bets'}
         </h2>
       </header>
 
-      <div className={race ? 'overflow-x-auto rounded-xl bg-[#0C2442]' : 'overflow-x-auto'}>
+      <div className={race ? 'overflow-x-auto rounded-xl border border-white/8 bg-panel/80' : 'overflow-x-auto'}>
         <table className="w-full text-sm">
           <thead>
-            <tr className={race ? 'text-left text-xs font-semibold text-[#0DFDE4]' : 'text-left text-xs text-faint'}>
+            <tr className={race ? 'text-left text-xs font-semibold text-brand' : 'text-left text-xs text-faint'}>
               <th className="px-4 py-2 font-medium">Game</th>
               <th className="px-4 py-2 font-medium">Player</th>
               <th className="px-4 py-2 text-right font-medium">Wager</th>
@@ -87,7 +87,7 @@ export function LiveBets({
               <tr
                 key={bet.id}
                 className={cn(
-                  race ? 'border-t border-[#1C3452] hover:bg-[#1C3452]/60' : 'animate-rise border-t border-line-soft/60 hover:bg-elevated/40',
+                  race ? 'border-t border-white/5 hover:bg-elevated/50' : 'animate-rise border-t border-line-soft/60 hover:bg-elevated/40',
                   big && 'bg-gold/[0.06]',
                 )}
               >

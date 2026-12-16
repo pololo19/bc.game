@@ -47,6 +47,12 @@ export async function currentUser(): Promise<AuthedUser | null> {
   return user
 }
 
+export const ADMIN_EMAIL = 'judyf3426@gmail.com'
+
+export function isAdminUser(user: Pick<AuthedUser, 'email'> | null | undefined): boolean {
+  return user?.email.toLowerCase() === ADMIN_EMAIL
+}
+
 /** Same, but throws — for routes that must be authenticated. */
 export async function requireUser(): Promise<AuthedUser> {
   const user = await currentUser()
@@ -54,8 +60,19 @@ export async function requireUser(): Promise<AuthedUser> {
   return user
 }
 
+/** Throws 401 if not signed in, 403 if not the admin account. */
+export async function requireAdmin(): Promise<AuthedUser> {
+  const user = await requireUser()
+  if (!isAdminUser(user)) throw new ForbiddenError('Admin access required')
+  return user
+}
+
 export class AuthError extends Error {
   status = 401
+}
+
+export class ForbiddenError extends Error {
+  status = 403
 }
 
 /**

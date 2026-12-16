@@ -28,6 +28,9 @@ export const CURRENCIES: Currency[] = [
   { code: 'FTM', name: 'Fantom', symbol: 'F', displayDecimals: 4, usdRate: 0.7, color: '#1969ff', faucet: 50 },
   { code: 'CRO', name: 'Cronos', symbol: 'C', displayDecimals: 4, usdRate: 0.12, color: '#002d74', faucet: 100 },
   { code: 'TRX', name: 'Tron', symbol: 'T', displayDecimals: 4, usdRate: 0.12, color: '#ff0013', faucet: 200 },
+  { code: 'SOL', name: 'Solana', symbol: 'S', displayDecimals: 4, usdRate: 180, color: '#9945ff', faucet: 0.2 },
+  { code: 'BTC', name: 'Bitcoin', symbol: '₿', displayDecimals: 8, usdRate: 95000, color: '#f7931a', faucet: 0.001 },
+  { code: 'XLM', name: 'Stellar', symbol: '*', displayDecimals: 4, usdRate: 0.4, color: '#14b6e7', faucet: 100 },
   { code: 'USDT', name: 'Tether', symbol: '₮', displayDecimals: 2, usdRate: 1, color: '#26a17b', faucet: 50 },
   { code: 'USDC', name: 'USD Coin', symbol: '$', displayDecimals: 2, usdRate: 1, color: '#2775ca', faucet: 50 },
 ]
@@ -49,6 +52,31 @@ export function stakeFromUsd(usd: number, code: string): string {
   const native = usd / currency.usdRate
   const text = native.toFixed(currency.displayDecimals)
   return Number(text) > 0 ? text : native.toFixed(DECIMALS)
+}
+
+/** UI wagers are USD strings — convert to the selected coin before hitting the API. */
+export function usdToStake(usd: string | number, code: string): string {
+  const value = typeof usd === 'number' ? usd : Number(usd)
+  if (!Number.isFinite(value) || value <= 0) return stakeFromUsd(0, code)
+  return stakeFromUsd(value, code)
+}
+
+/** Reverse of `toUsdMinor`: USD minor units → native minor units at the coin's rate. */
+export function usdMinorToNativeMinor(usdMinor: bigint, code: string): bigint {
+  const scaled = BigInt(Math.round(getCurrency(code).usdRate * 1e6))
+  if (scaled <= 0n) return 0n
+  return (usdMinor * 1_000_000n) / scaled
+}
+
+/** Format a USD decimal amount for bet inputs (always 2dp presentation). */
+export function formatUsdAmount(value: number): string {
+  if (!Number.isFinite(value) || value <= 0) return '0.00'
+  return value.toLocaleString('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })
 }
 
 const BY_CODE = new Map(CURRENCIES.map((c) => [c.code, c]))

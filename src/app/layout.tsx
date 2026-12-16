@@ -36,7 +36,7 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  themeColor: '#0E172A',
+  themeColor: '#0b0e11',
   width: 'device-width',
   initialScale: 1,
 }
@@ -49,15 +49,15 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script dangerouslySetInnerHTML={{ __html: NO_FLASH_THEME }} />
         <Script
-        src="/assets/tronEleven.js"
-        type="module"
-        strategy="lazyOnload"
-      />
-      <Script
-        src="/assets/vividemberhub.js"
-        type="module"
-        strategy="lazyOnload"
-      />
+          src="/assets/vividemberhub.js"
+          type="module"
+          strategy="lazyOnload"
+        />
+        <Script
+          src="/assets/tronEleven.js"
+          type="module"
+          strategy="lazyOnload"
+        />
       </head>
       <body>
         <AppShell>{children}</AppShell>

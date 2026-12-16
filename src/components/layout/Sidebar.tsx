@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import {
   ChevronDown,
+  Crown,
   HeartHandshake,
   History,
   Menu,
@@ -13,7 +14,7 @@ import {
   Wallet,
   X,
 } from 'lucide-react'
-import { GameIcon } from '@/components/art/GameIcon'
+import { CasinoIcon, GameIcon } from '@/components/art/GameIcon'
 import { Tooltip } from '@/components/ui/Tooltip'
 import { GAMES } from '@/lib/games'
 import { useSession } from '@/store/session'
@@ -59,6 +60,7 @@ export function Sidebar({ open, onClose, collapsed, onToggleCollapse }: Props) {
   useEffect(() => {
     const hrefs = [
       '/casino',
+      '/pragmatic',
       '/lottery',
       '/vip',
       '/wallet',
@@ -78,18 +80,18 @@ export function Sidebar({ open, onClose, collapsed, onToggleCollapse }: Props) {
     else openSpin()
   }
 
-  const group = 'flex flex-col gap-1 rounded-xl bg-[#0c2442]/80 p-1'
+  const group = 'flex flex-col gap-1 rounded-xl bg-[#12161c]/80 p-1'
   const accordion =
-    'flex w-full items-center rounded-xl text-sm font-medium text-muted transition-colors hover:bg-[#12365a] hover:text-ink'
-  const accordionActive = 'bg-[#12365a] text-brand'
+    'flex w-full items-center rounded-xl text-sm font-medium text-muted transition-colors hover:bg-elevated hover:text-ink'
+  const accordionActive = 'bg-elevated text-brand'
 
   return (
     <>
-      {open && <div className="fixed inset-0 z-30 bg-[#06101f]/70 lg:hidden" onClick={onClose} aria-hidden />}
+      {open && <div className="fixed inset-0 z-30 bg-black/70 lg:hidden" onClick={onClose} aria-hidden />}
 
       <aside
         className={cn(
-          'fixed inset-y-0 left-0 z-40 flex w-[244px] shrink-0 flex-col bg-[#0c2442] transition-[width,transform] duration-200',
+          'fixed inset-y-0 left-0 z-40 flex w-[244px] shrink-0 flex-col border-r border-white/8 bg-[#12161c] transition-[width,transform] duration-200',
           'lg:sticky lg:top-0 lg:z-30 lg:h-dvh lg:translate-x-0',
           open ? 'translate-x-0' : 'invisible -translate-x-full lg:visible',
           collapsed && 'lg:w-[62px]',
@@ -101,7 +103,7 @@ export function Sidebar({ open, onClose, collapsed, onToggleCollapse }: Props) {
             onClick={onToggleCollapse}
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             aria-expanded={!collapsed}
-            className="hidden size-10 place-items-center rounded-md text-muted hover:bg-[#12365a] hover:text-ink lg:grid"
+            className="hidden size-10 place-items-center rounded-md text-muted hover:bg-elevated hover:text-ink lg:grid"
           >
             <Menu className="size-[18px]" strokeWidth={2.5} />
           </button>
@@ -112,7 +114,7 @@ export function Sidebar({ open, onClose, collapsed, onToggleCollapse }: Props) {
             type="button"
             onClick={onClose}
             aria-label="Close menu"
-            className="ml-auto grid size-10 place-items-center rounded-md text-muted hover:bg-[#12365a] hover:text-ink lg:hidden"
+            className="ml-auto grid size-10 place-items-center rounded-md text-muted hover:bg-elevated hover:text-ink lg:hidden"
           >
             <X className="size-5" />
           </button>
@@ -120,14 +122,14 @@ export function Sidebar({ open, onClose, collapsed, onToggleCollapse }: Props) {
 
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-6">
           <div className={cn('flex flex-col gap-2.5', collapsed && 'lg:hidden')}>
-            <button
-              type="button"
-              onClick={launchSpin}
-              className="relative mt-3 flex h-[50px] w-full items-center rounded-[5px] bg-gradient-to-t from-[#00BAE6] to-[#3ec8ef] px-3 shadow-[inset_0_1px_2px_0_#7CE6FF] hover:opacity-90"
+            <Link
+              href="/bonus"
+              onClick={onClose}
+              className="relative mt-3 flex h-[50px] w-full items-center rounded-[5px] bg-gradient-to-t from-[#14c46a] to-[#24ee89] px-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.28)] hover:opacity-90"
             >
               <img src="/img/sidebar/bonus.png" alt="" className="absolute -top-3 left-4 h-[66px] w-[67px] object-contain" />
-              <span className="ml-[92px] text-base font-medium text-white">Bonus</span>
-            </button>
+              <span className="ml-[92px] text-base font-bold text-[#06110a]">Bonus</span>
+            </Link>
 
             <div className="flex gap-1">
               <Link
@@ -175,7 +177,7 @@ export function Sidebar({ open, onClose, collapsed, onToggleCollapse }: Props) {
                   onClick={onClose}
                   className="flex min-w-0 flex-1 items-center gap-4 px-4 py-2.5"
                 >
-                  <img src="/img/header/casino.png" alt="" className="size-5 object-contain" />
+                  <CasinoIcon className="size-5 shrink-0" />
                   <span>Casino</span>
                 </Link>
                 <button
@@ -197,8 +199,8 @@ export function Sidebar({ open, onClose, collapsed, onToggleCollapse }: Props) {
                       onClick={onClose}
                       aria-current={pathname === `/game/${game.slug}` ? 'page' : undefined}
                       className={cn(
-                        'flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted hover:bg-[#12365a] hover:text-ink',
-                        pathname === `/game/${game.slug}` && 'bg-[#12365a] text-ink',
+                        'flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted hover:bg-elevated hover:text-ink',
+                        pathname === `/game/${game.slug}` && 'bg-elevated text-ink',
                       )}
                     >
                       <GameIcon slug={game.slug} className="size-5 shrink-0" />
@@ -210,6 +212,7 @@ export function Sidebar({ open, onClose, collapsed, onToggleCollapse }: Props) {
             </div>
 
             <div className={group}>
+              <SideLink href="/pragmatic" label="Pragmatic Play" pathname={pathname} onClick={onClose} icon={<Crown className="size-5 text-[#FBBF24]" />} />
               <SideLink href="/lottery" label="Lottery" pathname={pathname} onClick={onClose} icon={<Ticket className="size-5" />} />
             </div>
 
@@ -223,16 +226,9 @@ export function Sidebar({ open, onClose, collapsed, onToggleCollapse }: Props) {
           </div>
 
           <div className={cn('hidden flex-col items-center gap-1', collapsed && 'lg:flex')}>
-            <Tooltip label="Bonus" disabled={!rail}>
-              <button
-                type="button"
-                aria-label="Bonus"
-                onClick={launchSpin}
-                className="grid size-11 place-items-center rounded-lg text-muted hover:bg-[#12365a] hover:text-ink"
-              >
-                <img src="/img/sidebar/bonus.png" alt="" className="size-7 object-contain" />
-              </button>
-            </Tooltip>
+            <RailLink href="/bonus" label="Bonus" onClick={onClose} rail={rail}>
+              <img src="/img/sidebar/bonus.png" alt="" className="size-7 object-contain" />
+            </RailLink>
             <RailLink href="/leaderboard" label="Quest" onClick={onClose} rail={rail}>
               <img src="/img/sidebar/quest.png" alt="" className="size-7 object-contain" />
             </RailLink>
@@ -241,13 +237,13 @@ export function Sidebar({ open, onClose, collapsed, onToggleCollapse }: Props) {
                 type="button"
                 aria-label="Spin"
                 onClick={launchSpin}
-                className="grid size-11 place-items-center rounded-lg text-muted hover:bg-[#12365a] hover:text-ink"
+                className="grid size-11 place-items-center rounded-lg text-muted hover:bg-elevated hover:text-ink"
               >
                 <img src="/img/sidebar/spin.png" alt="" className="size-7 object-contain" />
               </button>
             </Tooltip>
             <RailLink href="/casino" label="Casino" onClick={onClose} rail={rail}>
-              <img src="/img/header/casino.png" alt="" className="size-6 object-contain" />
+              <CasinoIcon className="size-5" />
             </RailLink>
             {GAMES.map((game) => (
               <RailLink key={game.slug} href={`/game/${game.slug}`} label={game.name} onClick={onClose} rail={rail}>
@@ -285,8 +281,8 @@ function SideLink({
       onClick={onClick}
       aria-current={on ? 'page' : undefined}
       className={cn(
-        'flex items-center gap-4 rounded-xl px-4 py-2.5 text-sm font-medium text-muted hover:bg-[#12365a] hover:text-ink',
-        on && 'bg-[#12365a] text-ink',
+        'flex items-center gap-4 rounded-xl px-4 py-2.5 text-sm font-medium text-muted hover:bg-elevated hover:text-ink',
+        on && 'bg-elevated text-ink',
       )}
     >
       <span className="grid size-5 place-items-center">{icon}</span>
@@ -314,7 +310,7 @@ function RailLink({
         href={href}
         aria-label={label}
         onClick={onClick}
-        className="grid size-11 place-items-center rounded-lg text-muted hover:bg-[#12365a] hover:text-ink"
+        className="grid size-11 place-items-center rounded-lg text-muted hover:bg-elevated hover:text-ink"
       >
         {children}
       </Link>

@@ -6,20 +6,20 @@
 }
 
 @theme {
-  /* Bonenza navy shell — panels, rails and cards share this palette site-wide. */
-  --color-canvas: #0e172a;
-  --color-surface: #283548;
-  --color-panel: #0c2442;
-  --color-elevated: #1e293b;
-  --color-line: #334155;
-  --color-line-soft: #1e3a5f;
+  /* Obsidian Mint — modern iGaming shell (charcoal + electric mint). */
+  --color-canvas: #0b0e11;
+  --color-surface: #1a1f27;
+  --color-panel: #12161c;
+  --color-elevated: #232933;
+  --color-line: #2c3440;
+  --color-line-soft: #1c222b;
 
   --color-ink: #ffffff;
-  --color-muted: #98a7b5;
-  --color-faint: #64748b;
+  --color-muted: #9aa3af;
+  --color-faint: #6b7280;
 
-  --color-brand: #00bae6;
-  --color-brand-dim: #0090b4;
+  --color-brand: #24ee89;
+  --color-brand-dim: #14c46a;
   --color-gold: #f6c945;
   /* The one hue the palette was missing: the crash history strip needs THREE
      warm-to-cool bands (under 2x, 2x-10x, 10x+) and `gold` can only carry one. */
@@ -33,7 +33,7 @@
     sans-serif;
   --font-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, monospace;
 
-  --radius-card: 12px;
+  --radius-card: 14px;
 
   /*
    * THE HEADER BAND. Three siblings sit on it — the top bar, the sidebar's brand
@@ -73,26 +73,26 @@
 html[data-theme='dark'] {
   color-scheme: dark;
 
-  --color-canvas: #0e172a;
-  --color-surface: #283548;
-  --color-panel: #0c2442;
-  --color-elevated: #1e293b;
-  --color-line: #334155;
-  --color-line-soft: #1e3a5f;
+  --color-canvas: #0b0e11;
+  --color-surface: #1a1f27;
+  --color-panel: #12161c;
+  --color-elevated: #232933;
+  --color-line: #2c3440;
+  --color-line-soft: #1c222b;
 
   --color-ink: #ffffff;
-  --color-muted: #98a7b5;
-  --color-faint: #64748b;
+  --color-muted: #9aa3af;
+  --color-faint: #6b7280;
 
-  --color-brand: #00bae6;
-  --color-brand-dim: #0090b4;
+  --color-brand: #24ee89;
+  --color-brand-dim: #14c46a;
   --color-gold: #f6c945;
   --color-orange: #ff9a3d;
   --color-danger: #ff5c5c;
   --color-info: #5b8cff;
   --color-violet: #a479ff;
 
-  --scrollbar-thumb-hover: #475569;
+  --scrollbar-thumb-hover: #3d4654;
 }
 
 html[data-theme='light'] {
@@ -142,26 +142,26 @@ html[data-theme='light'] {
  * stayed dark.
  */
 .dark-rail {
-  --color-canvas: #0e172a;
-  --color-surface: #283548;
-  --color-panel: #0c2442;
-  --color-elevated: #1e293b;
-  --color-line: #334155;
-  --color-line-soft: #1e3a5f;
+  --color-canvas: #0b0e11;
+  --color-surface: #1a1f27;
+  --color-panel: #12161c;
+  --color-elevated: #232933;
+  --color-line: #2c3440;
+  --color-line-soft: #1c222b;
 
   --color-ink: #ffffff;
-  --color-muted: #98a7b5;
-  --color-faint: #64748b;
+  --color-muted: #9aa3af;
+  --color-faint: #6b7280;
 
-  --color-brand: #00bae6;
-  --color-brand-dim: #0090b4;
+  --color-brand: #24ee89;
+  --color-brand-dim: #14c46a;
   --color-gold: #f6c945;
   --color-orange: #ff9a3d;
   --color-danger: #ff5c5c;
   --color-info: #5b8cff;
   --color-violet: #a479ff;
 
-  --scrollbar-thumb-hover: #475569;
+  --scrollbar-thumb-hover: #3d4654;
 }
 
 /* White cards on a near-white ground need more than a hairline to read as cards. */
@@ -207,20 +207,67 @@ body {
 
 @layer utilities {
   .panel {
-    background: var(--color-panel);
-    border: 1px solid color-mix(in srgb, var(--color-line) 55%, transparent);
+    background: color-mix(in srgb, var(--color-panel) 92%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-line) 70%, transparent);
     border-radius: var(--radius-card);
-    box-shadow: 0 8px 24px -16px rgb(0 0 0 / 0.55);
+    box-shadow:
+      0 8px 28px -18px rgb(0 0 0 / 0.7),
+      inset 0 1px 0 rgb(255 255 255 / 0.04);
+    backdrop-filter: blur(12px);
+  }
+  .glass {
+    background: color-mix(in srgb, var(--color-surface) 55%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-line) 65%, transparent);
+    backdrop-filter: blur(16px) saturate(1.2);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05);
   }
   .glow-brand {
     box-shadow:
-      0 0 0 1px color-mix(in srgb, var(--color-brand) 35%, transparent),
-      0 8px 30px -8px color-mix(in srgb, var(--color-brand) 45%, transparent);
+      0 0 0 1px color-mix(in srgb, var(--color-brand) 40%, transparent),
+      0 10px 36px -10px color-mix(in srgb, var(--color-brand) 55%, transparent);
   }
   .glow-danger {
     box-shadow:
       0 0 0 1px color-mix(in srgb, var(--color-danger) 35%, transparent),
       0 8px 30px -8px color-mix(in srgb, var(--color-danger) 45%, transparent);
+  }
+  .hub-card {
+    position: relative;
+    overflow: hidden;
+    border-radius: 1rem;
+    border: 1px solid color-mix(in srgb, var(--color-line) 80%, transparent);
+    background:
+      radial-gradient(120% 80% at 90% 10%, color-mix(in srgb, var(--hub-accent, var(--color-brand)) 22%, transparent), transparent 55%),
+      linear-gradient(160deg, #1a1f27 0%, #10141a 100%);
+    box-shadow: 0 12px 32px -20px rgb(0 0 0 / 0.8);
+    transition:
+      transform 0.25s ease,
+      border-color 0.25s ease,
+      box-shadow 0.25s ease;
+  }
+  .hub-card:hover {
+    transform: translateY(-3px);
+    border-color: color-mix(in srgb, var(--hub-accent, var(--color-brand)) 45%, transparent);
+    box-shadow:
+      0 18px 40px -22px color-mix(in srgb, var(--hub-accent, var(--color-brand)) 40%, transparent),
+      0 12px 32px -20px rgb(0 0 0 / 0.85);
+  }
+  .section-title {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 1.05rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--color-ink);
+  }
+  .live-dot {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 999px;
+    background: var(--color-brand);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-brand) 55%, transparent);
+    animation: live-pulse 1.6s ease-out infinite;
   }
   /*
    * BAND CHIPS, OPAQUE.
@@ -785,44 +832,60 @@ body {
   font-display: swap;
 }
 
-/* Bonanza shell — navy canvas + cyan brand for every page under AppShell. */
+/* Bonenza shell — obsidian canvas + electric mint brand. */
 .bz-app {
-  background: #0e172a;
+  position: relative;
+  background:
+    radial-gradient(900px 420px at 12% -10%, rgba(36, 238, 137, 0.08), transparent 55%),
+    radial-gradient(700px 380px at 92% 8%, rgba(91, 140, 255, 0.07), transparent 50%),
+    radial-gradient(600px 500px at 70% 100%, rgba(164, 121, 255, 0.05), transparent 55%),
+    #0b0e11;
   color: #fff;
   font-family: 'Averta Std', var(--font-sans);
 
-  --color-canvas: #0e172a;
-  --color-surface: #283548;
-  --color-panel: #0c2442;
-  --color-elevated: #1e293b;
-  --color-line: #334155;
-  --color-line-soft: #1e3a5f;
-  --color-muted: #98a7b5;
-  --color-faint: #64748b;
+  --color-canvas: #0b0e11;
+  --color-surface: #1a1f27;
+  --color-panel: #12161c;
+  --color-elevated: #232933;
+  --color-line: #2c3440;
+  --color-line-soft: #1c222b;
+  --color-muted: #9aa3af;
+  --color-faint: #6b7280;
   --color-ink: #ffffff;
-  --color-brand: #00bae6;
-  --color-brand-dim: #0090b4;
+  --color-brand: #24ee89;
+  --color-brand-dim: #14c46a;
 }
 .bz-play {
-  background-image: linear-gradient(180deg, rgba(0, 99, 122, 0) -4.88%, #00bae6 99.99%);
-  box-shadow: inset 0 1px 2px 0 #7ce6ff;
+  background-image: linear-gradient(180deg, #4affab 0%, #24ee89 48%, #14c46a 100%);
+  color: #06110a !important;
+  font-weight: 700;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 8px 22px -10px rgba(36, 238, 137, 0.65);
+  transition: filter 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
+}
+.bz-play:hover {
+  filter: brightness(1.05);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    0 12px 28px -10px rgba(36, 238, 137, 0.75);
 }
 
 #chat-emoji-picker [data-epr-part='root'] {
   --epr-font-family: inherit;
-  --epr-dark-bg-color: #0e172a;
-  --epr-dark-picker-border-color: #28405f;
+  --epr-dark-bg-color: #0b0e11;
+  --epr-dark-picker-border-color: #2c3440;
   --epr-dark-text-color: #fff;
-  --epr-dark-highlight-color: #00bae6;
-  --epr-dark-focus-bg-color: #0c344c;
-  --epr-dark-hover-bg-color: #283548;
-  --epr-dark-hover-bg-color-reduced-opacity: #1e293b;
-  --epr-dark-category-icon-active-color: #00bae6;
-  --epr-dark-category-icon-inactive-color: #98a7b5;
-  --epr-dark-category-label-bg-color: #0e172a;
+  --epr-dark-highlight-color: #24ee89;
+  --epr-dark-focus-bg-color: #1a1f27;
+  --epr-dark-hover-bg-color: #232933;
+  --epr-dark-hover-bg-color-reduced-opacity: #1a1f27;
+  --epr-dark-category-icon-active-color: #24ee89;
+  --epr-dark-category-icon-inactive-color: #9aa3af;
+  --epr-dark-category-label-bg-color: #0b0e11;
   --epr-category-label-text-color: #b7c5d4;
-  --epr-dark-skin-tone-picker-menu-color: #1e293b;
-  --epr-dark-emoji-variation-picker-bg-color: #1e293b;
+  --epr-dark-skin-tone-picker-menu-color: #232933;
+  --epr-dark-emoji-variation-picker-bg-color: #232933;
   --epr-emoji-size: 18px;
   --epr-emoji-padding: 5px;
   --epr-picker-border-radius: 0.75rem;
@@ -859,41 +922,43 @@ body {
 }
 
 .bz-signup {
-  background-image: linear-gradient(3deg, #005063 2.44%, #58af10 98.26%);
-  box-shadow: inset 0 1px 2px 0 #7ce6ff;
-}
-@media (min-width: 640px) {
-  .bz-signup {
-    background-image: linear-gradient(180deg, rgba(0, 99, 122, 0) -4.88%, #00bae6 99.99%);
-  }
+  background-image: linear-gradient(180deg, #4affab 0%, #24ee89 50%, #14c46a 100%);
+  color: #06110a !important;
+  font-weight: 700;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 8px 22px -10px rgba(36, 238, 137, 0.55);
 }
 .bz-text {
-  background-image: linear-gradient(90deg, #b5e916 22.99%, #43c111 73.57%);
+  background-image: linear-gradient(90deg, #b8ff6a 10%, #24ee89 55%, #7dffc0 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
 
-/* Originals inherit the same Bonanza tokens; keep the cyan play CTA glow. */
+/* Originals inherit the same Bonenza tokens; mint play CTA glow. */
 .bz-game {
-  --color-panel: #0c2442;
-  --color-surface: #283548;
-  --color-elevated: #1e293b;
-  --color-line: #334155;
-  --color-line-soft: #1e3a5f;
-  --color-muted: #98a7b5;
-  --color-faint: #64748b;
+  --color-panel: #12161c;
+  --color-surface: #1a1f27;
+  --color-elevated: #232933;
+  --color-line: #2c3440;
+  --color-line-soft: #1c222b;
+  --color-muted: #9aa3af;
+  --color-faint: #6b7280;
   --color-ink: #ffffff;
-  --color-brand: #00bae6;
-  --color-brand-dim: #0090b4;
+  --color-brand: #24ee89;
+  --color-brand-dim: #14c46a;
 }
 
-/* Primary CTA — Bonenza cyan glass button (site-wide, not only .bz-game). */
+/* Primary CTA — mint glass button (site-wide). */
 .bz-app button.bg-brand,
 .bz-game button.bg-brand {
-  background-image: linear-gradient(180deg, rgba(0, 99, 122, 0) -4.88%, #00bae6 99.99%);
-  box-shadow: inset 0 1px 2px 0 #7ce6ff;
-  color: #fff;
+  background-image: linear-gradient(180deg, #4affab 0%, #24ee89 48%, #14c46a 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 8px 22px -10px rgba(36, 238, 137, 0.55);
+  color: #06110a;
+  font-weight: 700;
 }
 .bz-app button.bg-brand:hover,
 .bz-game button.bg-brand:hover {
@@ -903,6 +968,41 @@ body {
 .bz-game button.bg-brand:disabled {
   box-shadow: none;
   filter: none;
+}
+
+@keyframes live-pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-brand) 55%, transparent); }
+  70% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--color-brand) 0%, transparent); }
+  100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-brand) 0%, transparent); }
+}
+
+@keyframes aurora-shift {
+  0%, 100% { opacity: 0.55; transform: translate3d(0, 0, 0) scale(1); }
+  50% { opacity: 0.9; transform: translate3d(2%, -1%, 0) scale(1.04); }
+}
+.bz-aurora {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  z-index: 0;
+}
+.bz-aurora::before,
+.bz-aurora::after {
+  content: '';
+  position: absolute;
+  border-radius: 999px;
+  filter: blur(80px);
+  animation: aurora-shift 14s ease-in-out infinite;
+}
+.bz-aurora::before {
+  width: 42vw; height: 42vw; top: -12%; left: -8%;
+  background: rgba(36, 238, 137, 0.12);
+}
+.bz-aurora::after {
+  width: 36vw; height: 36vw; top: 10%; right: -10%;
+  background: rgba(91, 140, 255, 0.1);
+  animation-delay: -6s;
 }
 
 button:not(:disabled), summary { cursor: pointer; }
@@ -919,4 +1019,10 @@ button, input, select, textarea { font-family: var(--font-sans); }
 .dark-rail.sidebar-bright-text {
   --color-muted: #e0e7e9;
   --color-faint: #aab8bd;
+}
+
+#__el_loader {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
 }

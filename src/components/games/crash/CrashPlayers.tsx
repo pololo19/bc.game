@@ -351,8 +351,13 @@ export function CrashPlayers({
         */}
         <div className="crash-players-scroll min-h-0 max-h-[min(28rem,55vh)] overflow-y-auto lg:max-h-[min(36rem,70vh)]">
           {mode === 'classic' ? (
-            <table className="w-full text-sm">
+            <table className="w-full table-fixed text-sm">
               <caption className="sr-only">Classic bets in the current crash round</caption>
+              <colgroup>
+                <col className="w-[42%]" />
+                <col className="w-[22%]" />
+                <col className="w-[36%]" />
+              </colgroup>
               <thead>
                 <tr className="text-left text-xs text-faint">
                   <th scope="col" className="bg-panel sticky top-0 px-4 py-2 font-medium">
@@ -382,6 +387,9 @@ export function CrashPlayers({
                   // Local const so TS narrows `number | null` for the branch below.
                   const cashedAt = p.cashedOutAt
                   const lost = crashed && cashedAt === null
+                  const minor = wagerMinor(p.wager, p.currency)
+                  const usd = minor === null ? null : toUsdMinor(minor, p.currency)
+                  const amountLabel = usd === null ? p.wager : formatUsd(usd)
 
                   return (
                     <tr
@@ -391,8 +399,10 @@ export function CrashPlayers({
                         isMe ? 'bg-brand/10' : 'hover:bg-elevated/40',
                       )}
                     >
-                      <td className="max-w-40 truncate px-4 py-2.5">
-                        <PlayerName username={p.username} anonymous={p.anonymous} isMe={isMe} />
+                      <td className="px-4 py-2.5">
+                        <div className="min-w-0 truncate" title={p.anonymous ? 'Hidden' : p.username}>
+                          <PlayerName username={p.username} anonymous={p.anonymous} isMe={isMe} />
+                        </div>
                       </td>
 
                       <td className="tabular px-4 py-2.5 font-medium">
@@ -414,17 +424,18 @@ export function CrashPlayers({
                         )}
                       </td>
 
-                      <td className="tabular px-4 py-2.5 text-right">
-                        <span
+                      <td className="px-4 py-2.5 text-right">
+                        <div
                           className={cn(
-                            'inline-flex items-center justify-end gap-1.5',
-                            lost ? 'text-faint' : 'text-muted',
+                            'flex min-w-0 items-center justify-end gap-1.5 font-semibold',
+                            lost ? 'text-faint' : 'text-ink',
                           )}
+                          title={`${amountLabel} · ${p.wager} ${p.currency}`}
                         >
-                          {p.wager}
-                          <CoinIcon code={p.currency} className="size-4" />
+                          <span className="tabular min-w-0 truncate">{amountLabel}</span>
+                          <CoinIcon code={p.currency} className="size-4 shrink-0" />
                           <span className="sr-only">{p.currency}</span>
-                        </span>
+                        </div>
                       </td>
                     </tr>
                   )
@@ -500,7 +511,13 @@ function PlayerName({
           {HIDDEN_NAME}
         </span>
       ) : (
-        <span className={cn(isMe ? 'font-semibold text-ink' : prominent ? 'font-medium text-ink' : 'text-muted')}>
+        <span
+          className={cn(
+            'block truncate',
+            isMe ? 'font-semibold text-ink' : prominent ? 'font-medium text-ink' : 'text-muted',
+          )}
+          title={username}
+        >
           {shown}
         </span>
       )}

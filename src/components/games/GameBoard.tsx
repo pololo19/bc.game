@@ -17,6 +17,7 @@ const boards = {
   plinko: dynamic(() => import('./PlinkoGame').then((module) => module.PlinkoGame), { ssr: false, loading: BoardFallback }),
   wheel: dynamic(() => import('./WheelGame').then((module) => module.WheelGame), { ssr: false, loading: BoardFallback }),
   crash: dynamic(() => import('./CrashGame').then((module) => module.CrashGame), { ssr: false, loading: BoardFallback }),
+  coinflip: dynamic(() => import('./CoinflipGame').then((module) => module.CoinflipGame), { ssr: false, loading: BoardFallback }),
 } satisfies Record<GameSlug, React.ComponentType>
 
 export function GameBoard({ slug }: { slug: GameSlug }) {

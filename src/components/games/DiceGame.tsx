@@ -22,7 +22,7 @@ export function DiceGame() {
   const multiplier = useMemo(() => diceMultiplier({ target, direction }), [target, direction])
   const winChance = useMemo(() => diceWinChance({ target, direction }), [target, direction])
   const profit = useMemo(
-    () => ((Number(wager) || 0) * multiplier - (Number(wager) || 0)).toFixed(4),
+    () => ((Number(wager) || 0) * multiplier - (Number(wager) || 0)).toFixed(2),
     [wager, multiplier],
   )
 

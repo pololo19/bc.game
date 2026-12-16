@@ -2,8 +2,8 @@
 
 import { type ReactNode } from 'react'
 import { Button } from '@/components/ui/Button'
-import { CURRENCIES } from '@/lib/currencies'
-import { displayedBalance, useSession } from '@/store/session'
+import { toMinor, toNumber, toUsdMinor } from '@/lib/currencies'
+import { displayedBalanceUsd, useSession } from '@/store/session'
 import { cn } from '@/lib/utils'
 
 interface Props {
@@ -24,6 +24,8 @@ const QUICK = [
   { label: '2×', apply: (n: number) => n * 2 },
 ]
 
+const USD_DECIMALS = 2
+
 export function BetControls({
   wager,
   onWagerChange,
@@ -37,25 +39,22 @@ export function BetControls({
 }: Props) {
   const session = useSession()
   const { user, balances, currency, openAuth } = session
-  const config = CURRENCIES.find((c) => c.code === currency) ?? CURRENCIES[0]
-  const balance = Number(balances[currency] ?? 0)
+  const balanceUsd = toNumber(toUsdMinor(toMinor(balances[currency] ?? '0'), currency))
 
   function adjust(fn: (n: number) => number) {
     const current = Number(wager) || 0
     const next = Math.max(0, fn(current))
-    onWagerChange(trim(next, config.displayDecimals))
+    onWagerChange(trim(next, USD_DECIMALS))
   }
 
-  const overBalance = Number(wager) > balance
+  const overBalance = Number(wager) > balanceUsd + 1e-9
 
   return (
     <div className="panel flex w-full flex-col gap-4 p-4 lg:w-80 lg:shrink-0">
       <div>
         <div className="mb-1.5 flex items-center justify-between text-xs font-medium text-muted">
           <span>Bet amount</span>
-          <span className="tabular text-faint">
-            {displayedBalance(session, currency)} {currency}
-          </span>
+          <span className="tabular text-faint">{displayedBalanceUsd(session, currency)}</span>
         </div>
         <div
           className={cn(
@@ -63,18 +62,16 @@ export function BetControls({
             overBalance ? 'border-danger/60' : 'border-line',
           )}
         >
+          <span className="shrink-0 font-bold text-brand">$</span>
           <input
             type="number"
             inputMode="decimal"
             min={0}
-            step="any"
+            step="0.01"
             value={wager}
             onChange={(e) => onWagerChange(e.target.value)}
             className="tabular no-spin h-10 w-full min-w-0 bg-transparent text-sm outline-none"
           />
-          <span className="shrink-0 font-bold" style={{ color: config.color }}>
-            {config.symbol}
-          </span>
           {QUICK.map((q) => (
             <button
               key={q.label}
@@ -86,7 +83,7 @@ export function BetControls({
             </button>
           ))}
         </div>
-        {overBalance && <p className="mt-1 text-xs text-danger">Not enough {currency}</p>}
+        {overBalance && <p className="mt-1 text-xs text-danger">Not enough balance</p>}
       </div>
 
       {children}
@@ -95,10 +92,8 @@ export function BetControls({
         <div>
           <p className="mb-1.5 text-xs font-medium text-muted">Profit on win</p>
           <div className="flex items-center justify-between rounded-lg border border-line bg-surface px-3 py-2.5">
-            <span className="tabular text-sm text-brand">{profitOnWin}</span>
-            <span className="font-bold" style={{ color: config.color }}>
-              {config.symbol}
-            </span>
+            <span className="tabular text-sm text-brand">${profitOnWin}</span>
+            <span className="font-bold text-brand">USD</span>
           </div>
         </div>
       )}

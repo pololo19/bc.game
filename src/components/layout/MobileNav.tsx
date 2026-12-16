@@ -2,7 +2,8 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Menu, MessageSquare, Wallet } from 'lucide-react'
+import { Compass, Menu, MessageSquare, Wallet } from 'lucide-react'
+import { CasinoIcon } from '@/components/art/GameIcon'
 import { cn } from '@/lib/utils'
 
 export function MobileNav({
@@ -15,31 +16,40 @@ export function MobileNav({
   chatOpen: boolean
 }) {
   const pathname = usePathname()
-  const item = 'flex flex-1 flex-col items-center justify-center gap-1 py-2 text-[10px] font-semibold'
-  const links = [{ href: '/casino', label: 'Casino', image: '/img/header/casino.png' }]
+  const item = 'flex flex-1 flex-col items-center justify-center gap-1 py-2.5 text-[10px] font-semibold tracking-wide'
+  const active = 'text-brand'
+  const idle = 'text-muted'
+
   return (
     <nav
       aria-label="Mobile navigation"
-      className="fixed inset-x-0 bottom-0 z-30 flex border-t border-[#1C3452] bg-[#0E172A] pb-[env(safe-area-inset-bottom)] lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 flex border-t border-white/8 bg-[#0b0e11]/92 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden"
     >
-      <button type="button" onClick={onMenu} className={cn(item, 'text-[#98A7B5]')}>
+      <button type="button" onClick={onMenu} className={cn(item, idle)}>
         <Menu className="size-5" />
         Menu
       </button>
-      {links.map(({ href, label, image }) => {
-        const active = pathname === href || (href === '/casino' && (pathname === '/' || pathname.startsWith('/game/')))
-        return (
-          <Link key={label} href={href} aria-current={active ? 'page' : undefined} className={cn(item, active ? 'text-[#00BAE6]' : 'text-[#98A7B5]')}>
-            <img src={image} alt="" className="size-5 object-contain" />
-            {label}
-          </Link>
-        )
-      })}
-      <Link href="/wallet" className={cn(item, pathname.startsWith('/wallet') ? 'text-[#00BAE6]' : 'text-[#98A7B5]')}>
+      <Link
+        href="/"
+        aria-current={pathname === '/' ? 'page' : undefined}
+        className={cn(item, pathname === '/' ? active : idle)}
+      >
+        <Compass className="size-5" />
+        Explore
+      </Link>
+      <Link
+        href="/casino"
+        aria-current={pathname === '/casino' || pathname.startsWith('/game/') ? 'page' : undefined}
+        className={cn(item, pathname === '/casino' || pathname.startsWith('/game/') ? active : idle)}
+      >
+        <CasinoIcon className="size-5" />
+        Casino
+      </Link>
+      <Link href="/wallet" className={cn(item, pathname.startsWith('/wallet') ? active : idle)}>
         <Wallet className="size-5" />
         Wallet
       </Link>
-      <button type="button" onClick={onChat} aria-pressed={chatOpen} className={cn(item, chatOpen ? 'text-[#00BAE6]' : 'text-[#98A7B5]')}>
+      <button type="button" onClick={onChat} aria-pressed={chatOpen} className={cn(item, chatOpen ? active : idle)}>
         <MessageSquare className="size-5" />
         Chat
       </button>

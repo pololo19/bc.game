@@ -1,7 +1,7 @@
 'use client'
 
 import { create } from 'zustand'
-import { DEFAULT_CURRENCY, fromMinor, isCurrency, toMinor } from '@/lib/currencies'
+import { DEFAULT_CURRENCY, formatUsd, fromMinor, isCurrency, toMinor, toUsdMinor } from '@/lib/currencies'
 import type { VipTier } from '@/lib/vip'
 
 export interface SessionUser {
@@ -146,12 +146,21 @@ export const useSession = create<SessionState>((set, get) => ({
   },
 }))
 
-export function displayedBalance(session: SessionState, currency: string) {
+function availableMinor(session: SessionState, currency: string): bigint {
   let amount = toMinor(session.balances[currency] ?? '0')
   for (const hold of Object.values(session.balanceHolds)) {
     if (hold.currency === currency) amount -= hold.amount
   }
-  return fromMinor(amount < 0n ? 0n : amount, currency)
+  return amount < 0n ? 0n : amount
+}
+
+export function displayedBalance(session: SessionState, currency: string) {
+  return fromMinor(availableMinor(session, currency), currency)
+}
+
+/** Fiat view of the available balance using each coin's indicative USD rate. */
+export function displayedBalanceUsd(session: SessionState, currency: string) {
+  return formatUsd(toUsdMinor(availableMinor(session, currency), currency))
 }
 
 export function holdWager(currency: string, wager: string) {

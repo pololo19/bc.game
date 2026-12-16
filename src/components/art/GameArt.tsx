@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react'
 import { cn } from '@/lib/utils'
 
-export type GameSlug = 'dice' | 'limbo' | 'mines' | 'plinko' | 'wheel' | 'crash'
+export type GameSlug = 'dice' | 'limbo' | 'mines' | 'plinko' | 'wheel' | 'crash' | 'coinflip'
 
 const ACCENT: Record<GameSlug, string> = {
   dice: '#f6c945',
@@ -10,6 +10,7 @@ const ACCENT: Record<GameSlug, string> = {
   plinko: '#ff6b9d',
   wheel: '#a479ff',
   crash: '#ff5c5c',
+  coinflip: '#FBBF24',
 }
 
 const ART: Record<GameSlug, string> = {
@@ -19,6 +20,7 @@ const ART: Record<GameSlug, string> = {
   plinko: '/img/games/plinko.jpg',
   wheel: '/img/games/wheel.jpg',
   crash: '/img/games/crash.jpg',
+  coinflip: '/img/games/coinflip.jpg',
 }
 
 /** Hex accent for a game — pair with GameArt for tile glows, borders and gradients. */
@@ -32,7 +34,11 @@ export function GameArt({ slug, className }: { slug: GameSlug; className?: strin
     <img
       src={ART[slug]}
       alt=""
-      className={cn('block h-full w-full object-cover', className)}
+      className={cn(
+        'block h-full w-full object-cover',
+        className,
+        'scale-[1.12] group-hover:scale-[1.17]',
+      )}
     />
   )
 }

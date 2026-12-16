@@ -23,7 +23,7 @@ import { GameArt } from '@/components/art/GameArt'
 import { avatarFor } from '@/lib/avatar'
 import { CURRENCIES } from '@/lib/currencies'
 import { GAMES } from '@/lib/games'
-import { displayedBalance, useSession } from '@/store/session'
+import { displayedBalance, displayedBalanceUsd, useSession } from '@/store/session'
 import { cn } from '@/lib/utils'
 interface Props {
   onMenu: () => void
@@ -50,17 +50,18 @@ export function TopBar({ onMenu, onToggleChat, chatOpen }: Props) {
   const [query, setQuery] = useState('')
   const balanceButton = useRef<HTMLButtonElement>(null)
   const displayBalance = (code: string) => displayedBalance(session, code)
+  const displayUsd = (code: string) => displayedBalanceUsd(session, code)
   const games = GAMES.filter((game) => game.name.toLowerCase().includes(query.trim().toLowerCase()))
 
   return (
-    <header className="sticky top-0 z-20 h-header shrink-0 border-b border-[#0C2442] bg-[#0E172A] shadow-[0_9px_17px_rgba(0,0,0,0.25)]">
+    <header className="sticky top-0 z-20 h-header shrink-0 border-b border-white/8 bg-[#0b0e11]/85 shadow-[0_9px_17px_rgba(0,0,0,0.35)] backdrop-blur-xl">
       <div className="mx-auto flex h-full w-full max-w-[1430px] items-center justify-between gap-3 px-3 sm:px-10">
         <div className="flex items-center gap-2 lg:hidden">
           <button
             type="button"
             onClick={onMenu}
             aria-label="Open menu"
-            className="grid size-10 place-items-center rounded-md text-[#98A7B5] hover:bg-[#283548] hover:text-white"
+            className="grid size-10 place-items-center rounded-md text-muted hover:bg-elevated hover:text-white"
           >
             <Menu className="size-5" />
           </button>
@@ -80,16 +81,16 @@ export function TopBar({ onMenu, onToggleChat, chatOpen }: Props) {
                 setPickerOpen(false)
                 setMenuOpen(false)
               }}
-              className="grid size-10 place-items-center rounded-xl text-[#98A7B5] hover:bg-[#283548] hover:text-white"
+              className="grid size-10 place-items-center rounded-xl text-muted hover:bg-elevated hover:text-white"
             >
               <Search className="size-5" />
             </button>
             {searchOpen && (
               <>
                 <div className="fixed inset-0 z-10" onClick={() => setSearchOpen(false)} aria-hidden />
-                <div className="absolute right-0 z-20 mt-2 w-[min(92vw,24rem)] rounded-xl border border-white/10 bg-[#1D293B] p-3 shadow-2xl">
-                  <label className="flex items-center gap-2 rounded-lg bg-[#283548] px-3">
-                    <Search className="size-4 text-[#98A7B5]" />
+                <div className="absolute right-0 z-20 mt-2 w-[min(92vw,24rem)] rounded-xl border border-white/10 bg-surface p-3 shadow-2xl">
+                  <label className="flex items-center gap-2 rounded-lg bg-elevated px-3">
+                    <Search className="size-4 text-muted" />
                     <input
                       autoFocus
                       value={query}
@@ -99,11 +100,11 @@ export function TopBar({ onMenu, onToggleChat, chatOpen }: Props) {
                       }}
                       placeholder="Search games"
                       aria-label="Search games"
-                      className="h-10 w-full bg-transparent text-sm text-white outline-none placeholder:text-[#939699]"
+                      className="h-10 w-full bg-transparent text-sm text-white outline-none placeholder:text-muted"
                     />
                     {query && (
                       <button type="button" aria-label="Clear search" onClick={() => setQuery('')}>
-                        <X className="size-4 text-[#98A7B5]" />
+                        <X className="size-4 text-muted" />
                       </button>
                     )}
                   </label>
@@ -113,20 +114,20 @@ export function TopBar({ onMenu, onToggleChat, chatOpen }: Props) {
                         <Link
                           href={`/game/${game.slug}`}
                           onClick={() => setSearchOpen(false)}
-                          className="flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-[#283548]"
+                          className="flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-elevated"
                         >
-                          <span className="size-12 shrink-0 overflow-hidden rounded-lg bg-[#0C2442]">
+                          <span className="size-12 shrink-0 overflow-hidden rounded-lg bg-panel">
                             <GameArt slug={game.slug} />
                           </span>
                           <span className="min-w-0">
                             <span className="block truncate text-sm font-semibold text-white">{game.name}</span>
-                            <span className="block truncate text-xs text-[#98A7B5]">{game.tagline}</span>
+                            <span className="block truncate text-xs text-muted">{game.tagline}</span>
                           </span>
                         </Link>
                       </li>
                     ))}
                     {games.length === 0 && (
-                      <li className="px-2 py-6 text-center text-sm text-[#98A7B5]">No matching games</li>
+                      <li className="px-2 py-6 text-center text-sm text-muted">No matching games</li>
                     )}
                   </ul>
                 </div>
@@ -135,7 +136,7 @@ export function TopBar({ onMenu, onToggleChat, chatOpen }: Props) {
           </div>
 
           {loading ? (
-            <div className="h-10 w-36 animate-pulse rounded-xl bg-[#283548]" />
+            <div className="h-10 w-36 animate-pulse rounded-xl bg-elevated" />
           ) : user ? (
             <>
               <div
@@ -147,12 +148,12 @@ export function TopBar({ onMenu, onToggleChat, chatOpen }: Props) {
                   }
                 }}
               >
-                <div className="flex h-10 items-center gap-1 rounded-xl bg-[#283548] p-1">
+                <div className="flex h-10 items-center gap-1 rounded-xl bg-elevated p-1">
                   <button
                     ref={balanceButton}
                     type="button"
                     aria-expanded={pickerOpen}
-                    aria-label={`Balance ${displayBalance(currency)} ${currency}. Change currency`}
+                    aria-label={`Balance ${displayUsd(currency)} (${displayBalance(currency)} ${currency}). Change currency`}
                     onClick={() => {
                       setPickerOpen((v) => !v)
                       setMenuOpen(false)
@@ -162,9 +163,9 @@ export function TopBar({ onMenu, onToggleChat, chatOpen }: Props) {
                   >
                     <CoinIcon code={currency} className="size-4" />
                     <span aria-live="polite" className="tabular min-w-0 flex-1 truncate text-left font-semibold text-white">
-                      {displayBalance(currency)}
+                      {displayUsd(currency)}
                     </span>
-                    <ChevronDown className={cn('size-3.5 text-[#98A7B5]', pickerOpen && 'rotate-180')} />
+                    <ChevronDown className={cn('size-3.5 text-muted', pickerOpen && 'rotate-180')} />
                   </button>
                   <button
                     type="button"
@@ -177,7 +178,7 @@ export function TopBar({ onMenu, onToggleChat, chatOpen }: Props) {
                 {pickerOpen && (
                   <>
                     <div className="fixed inset-0 z-10" onClick={() => setPickerOpen(false)} aria-hidden />
-                    <ul className="absolute inset-x-0 z-20 mt-2 overflow-hidden rounded-xl border border-white/10 bg-[#1D293B] p-1 shadow-xl">
+                    <ul className="absolute inset-x-0 z-20 mt-2 overflow-hidden rounded-xl border border-white/10 bg-surface p-1 shadow-xl">
                       {CURRENCIES.map((c) => (
                         <li key={c.code}>
                           <button
@@ -189,15 +190,20 @@ export function TopBar({ onMenu, onToggleChat, chatOpen }: Props) {
                               balanceButton.current?.focus()
                             }}
                             className={cn(
-                              'flex h-9 w-full items-center justify-between gap-3 rounded-lg px-3 text-sm hover:bg-[#283548]',
-                              c.code === currency && 'bg-[#283548]',
+                              'flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-3 py-1.5 text-sm hover:bg-elevated',
+                              c.code === currency && 'bg-elevated',
                             )}
                           >
-                            <span className="flex items-center gap-2 text-[#98A7B5]">
+                            <span className="flex items-center gap-2 text-muted">
                               <CoinIcon code={c.code} className="size-4" />
                               {c.code}
                             </span>
-                            <span className="tabular text-xs font-semibold text-white">{displayBalance(c.code)}</span>
+                            <span className="min-w-0 text-right">
+                              <span className="tabular block text-xs font-semibold text-white">{displayUsd(c.code)}</span>
+                              <span className="tabular block truncate text-[10px] text-muted">
+                                {displayBalance(c.code)} {c.code}
+                              </span>
+                            </span>
                           </button>
                         </li>
                       ))}
@@ -215,7 +221,7 @@ export function TopBar({ onMenu, onToggleChat, chatOpen }: Props) {
                   }}
                   aria-label="Account menu"
                   aria-expanded={menuOpen}
-                  className="relative size-10 overflow-hidden rounded-full bg-[#283548]"
+                  className="relative size-10 overflow-hidden rounded-full bg-elevated"
                   style={{ boxShadow: `inset 0 0 0 2px ${user.vip.tier.color}` }}
                 >
                   <img
@@ -227,7 +233,7 @@ export function TopBar({ onMenu, onToggleChat, chatOpen }: Props) {
                 {menuOpen && (
                   <>
                     <div className="fixed inset-0 z-10" onClick={() => setMenuOpen(false)} aria-hidden />
-                    <div className="absolute right-0 z-20 mt-2 w-56 overflow-hidden rounded-xl border border-white/10 bg-[#1a232e] py-1 shadow-[0_12px_32px_rgba(0,0,0,0.45)]">
+                    <div className="absolute right-0 z-20 mt-2 w-56 overflow-hidden rounded-xl border border-white/10 bg-surface py-1 shadow-[0_12px_32px_rgba(0,0,0,0.45)]">
                       <div className="border-b border-white/10 px-3.5 py-3">
                         <p className="truncate text-sm font-semibold text-white">{user.username}</p>
                         <p className="text-xs" style={{ color: user.vip.tier.color }}>
@@ -248,7 +254,7 @@ export function TopBar({ onMenu, onToggleChat, chatOpen }: Props) {
                             key={href}
                             href={href}
                             onClick={() => setMenuOpen(false)}
-                            className="flex items-center gap-2.5 px-3.5 py-2.5 text-sm text-[#98A7B5] transition-colors hover:bg-[#283548] hover:text-white"
+                            className="flex items-center gap-2.5 px-3.5 py-2.5 text-sm text-muted transition-colors hover:bg-elevated hover:text-white"
                           >
                             <Icon className="size-4 shrink-0 opacity-80" aria-hidden />
                             {label}
@@ -260,7 +266,7 @@ export function TopBar({ onMenu, onToggleChat, chatOpen }: Props) {
                             setMenuOpen(false)
                             openWithdraw()
                           }}
-                          className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-sm text-[#98A7B5] transition-colors hover:bg-[#283548] hover:text-white"
+                          className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-sm text-muted transition-colors hover:bg-elevated hover:text-white"
                         >
                           <ArrowUpFromLine className="size-4 shrink-0 opacity-80" aria-hidden />
                           Withdraw
@@ -271,7 +277,7 @@ export function TopBar({ onMenu, onToggleChat, chatOpen }: Props) {
                             setMenuOpen(false)
                             openProfile()
                           }}
-                          className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-sm text-[#98A7B5] transition-colors hover:bg-[#283548] hover:text-white"
+                          className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-sm text-muted transition-colors hover:bg-elevated hover:text-white"
                         >
                           <UserRound className="size-4 shrink-0 opacity-80" aria-hidden />
                           My Profile
@@ -279,7 +285,7 @@ export function TopBar({ onMenu, onToggleChat, chatOpen }: Props) {
                         <Link
                           href="/fairness"
                           onClick={() => setMenuOpen(false)}
-                          className="flex items-center gap-2.5 px-3.5 py-2.5 text-sm text-[#98A7B5] transition-colors hover:bg-[#283548] hover:text-white"
+                          className="flex items-center gap-2.5 px-3.5 py-2.5 text-sm text-muted transition-colors hover:bg-elevated hover:text-white"
                         >
                           <Settings className="size-4 shrink-0 opacity-80" aria-hidden />
                           Global Settings
@@ -292,7 +298,7 @@ export function TopBar({ onMenu, onToggleChat, chatOpen }: Props) {
                             setMenuOpen(false)
                             void logout()
                           }}
-                          className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-sm text-[#98A7B5] transition-colors hover:bg-[#283548] hover:text-white"
+                          className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-sm text-muted transition-colors hover:bg-elevated hover:text-white"
                         >
                           <LogOut className="size-4 shrink-0 opacity-80" aria-hidden />
                           Log Out
@@ -308,7 +314,7 @@ export function TopBar({ onMenu, onToggleChat, chatOpen }: Props) {
               <button
                 type="button"
                 onClick={() => openAuth('login')}
-                className="hidden rounded-xl px-4 py-2 text-sm font-medium text-[#98A7B5] hover:bg-[#283548] hover:text-white sm:block"
+                className="hidden rounded-xl px-4 py-2 text-sm font-medium text-muted hover:bg-elevated hover:text-white sm:block"
               >
                 Sign in
               </button>
@@ -328,8 +334,8 @@ export function TopBar({ onMenu, onToggleChat, chatOpen }: Props) {
             aria-label="Toggle chat"
             aria-pressed={chatOpen}
             className={cn(
-              'hidden size-10 place-items-center rounded-xl text-[#98A7B5] hover:bg-[#283548] hover:text-white md:grid',
-              chatOpen && 'text-[#00BAE6]',
+              'hidden size-10 place-items-center rounded-xl text-muted hover:bg-elevated hover:text-white md:grid',
+              chatOpen && 'text-brand',
             )}
           >
             <MessageSquare className="size-5" />

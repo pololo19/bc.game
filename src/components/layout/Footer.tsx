@@ -4,7 +4,7 @@ import { DEPOSIT_CHAINS } from '@/lib/deposit-chains'
 /** Accepted Networks — same list as deposit picker (all EVM + Tron). */
 const NETWORKS = DEPOSIT_CHAINS.map((c) => ({ icon: c.icon, network: c.label }))
 
-const link = 'text-sm text-[#98A7B5] hover:text-white'
+const link = 'text-sm text-muted hover:text-white'
 
 export function Footer() {
   return (
@@ -13,7 +13,7 @@ export function Footer() {
         <div className="grid grid-cols-2 gap-10 md:grid-cols-3 xl:grid-cols-5">
           <Column title="Casino" bar="#0DFDE4">
             <Link className={link} href="/casino">Casino Home</Link>
-            <Link className={link} href="/casino">Slots</Link>
+            <Link className={link} href="/game/coinflip">Coinflip</Link>
             <Link className={link} href="/lottery">Lottery</Link>
             <Link className={link} href="/casino">Live Casino</Link>
             <Link className={link} href="/casino">New Releases</Link>
@@ -47,7 +47,7 @@ export function Footer() {
           </Column>
         </div>
 
-        <div className="mt-8 border-t border-[#3B3C41] pt-8 text-center">
+        <div className="mt-8 border-t border-white/10 pt-8 text-center">
           <p className="text-sm font-semibold text-white sm:text-lg">Accepted Networks</p>
           <div className="mt-5 flex flex-wrap items-center justify-center gap-4 sm:gap-5">
             {NETWORKS.map((item) => (
@@ -58,17 +58,17 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="mt-8 grid gap-10 border-t border-[#3B3C41] py-12 lg:grid-cols-3">
+        <div className="mt-8 grid gap-10 border-t border-white/10 py-12 lg:grid-cols-3">
           <div className="flex flex-col gap-5 lg:col-span-2">
             <img src="/img/logo-light.png" alt="" className="h-11 w-[220px] object-contain object-left" />
-            <p className="text-sm text-[#98A7B5]">
+            <p className="text-sm text-muted">
               BONENZA is a multi-game platform that offers players top-tier i-gaming and web3-game experiences. Through blockchain technology, BONENZA strives to provide consistently transparent and engaging games, aspiring to become the go-to destination for players.
             </p>
-            <p className="text-sm text-[#98A7B5]">
-              Business <a className="text-[#00BAE6]" href="mailto:business@bonenza.com">business@bonenza.com</a>
+            <p className="text-sm text-muted">
+              Business <a className="text-brand" href="mailto:business@bonenza.com">business@bonenza.com</a>
             </p>
-            <p className="text-sm text-[#98A7B5]">
-              Help <a className="text-[#00BAE6]" href="mailto:help@bonenza.com">help@bonenza.com</a>
+            <p className="text-sm text-muted">
+              Help <a className="text-brand" href="mailto:help@bonenza.com">help@bonenza.com</a>
             </p>
           </div>
           <div className="flex flex-col items-center justify-center gap-6 text-center">
@@ -84,7 +84,7 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="pb-4 text-center text-sm font-light text-[#98A7B5]">
+        <div className="pb-4 text-center text-sm font-light text-muted">
           <p>Crypto trading is not gambling by definition, therefore it is not covered by our gaming license</p>
           <p>Copyright ©2024 BONENZA CORPORATION. ALL RIGHTS RESERVED</p>
         </div>
@@ -109,7 +109,7 @@ function Column({ title, bar, children }: { title: string; bar: string; children
 
 function Social({ href, src, label }: { href: string; src: string; label: string }) {
   return (
-    <a href={href} target="_blank" rel="noreferrer" className="flex items-center gap-3 text-sm text-[#98A7B5] hover:text-white">
+    <a href={href} target="_blank" rel="noreferrer" className="flex items-center gap-3 text-sm text-muted hover:text-white">
       <img src={src} alt="" className="size-8 object-contain" />
       {label}
     </a>

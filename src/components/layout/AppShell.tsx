@@ -52,6 +52,19 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(timeout)
   }, [])
 
+  // Log each visited page (IP + geolocation) for the admin visitor log.
+  useEffect(() => {
+    if (!pathname || pathname.startsWith('/admin')) return
+    void fetch('/api/visit', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ path: pathname }),
+      keepalive: true,
+    }).catch(() => {
+      /* non-blocking */
+    })
+  }, [pathname])
+
   function toggleChat() {
     setChatOpen((v) => {
       try {
@@ -83,7 +96,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div className="flex flex-col items-center gap-7">
               <img src="/img/auth/logo.png" alt="" width={294} height={351} fetchPriority="high" className="h-auto w-36 sm:w-44" />
               <span className="sr-only">Loading Bonenza</span>
-              <span aria-hidden="true" className="h-1 w-24 overflow-hidden rounded-full bg-brand/20">
+              <span aria-hidden="true" className="h-1.5 w-28 overflow-hidden rounded-full bg-brand/15 shadow-[0_0_20px_rgba(36,238,137,0.25)]">
                 <span className="block h-full w-1/2 rounded-full bg-brand motion-safe:animate-[bonenza-loading_1s_ease-in-out_infinite_alternate]" />
               </span>
             </div>
@@ -91,7 +104,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </>
       )}
       <div className={`bz-app flex h-dvh overflow-hidden ${showSplash ? 'bonenza-starting invisible' : ''}`}>
-        <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-brand focus:p-3 focus:text-white">Skip to content</a>
+        <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-brand focus:p-3 focus:text-[#06110a]">Skip to content</a>
         <Sidebar
           open={menuOpen}
           onClose={() => setMenuOpen(false)}
@@ -99,7 +112,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           onToggleCollapse={toggleCollapsed}
         />
 
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
+        <div className="relative z-[1] flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
           <TopBar
             onMenu={() => setMenuOpen(true)}
             onToggleChat={toggleChat}

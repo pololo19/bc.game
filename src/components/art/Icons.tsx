@@ -28,91 +28,33 @@ function uid(prefix: string, seed: string): string {
 /*  CoinIcon                                                                   */
 /* -------------------------------------------------------------------------- */
 
-type Ramp = readonly [light: string, base: string, dark: string]
-
-const COIN_RAMPS: Record<string, Ramp> = {
-  ETH: ['#9aabf5', '#627eea', '#3a55c8'],
-  BNB: ['#f8d06b', '#f3ba2f', '#c99412'],
-  MATIC: ['#b58cff', '#8247e5', '#5a2ea8'],
-  AVAX: ['#ff7a7b', '#e84142', '#a81f20'],
-  FTM: ['#6b9bff', '#1969ff', '#0d3fa0'],
-  CRO: ['#4d7ec7', '#002d74', '#001845'],
-  TRX: ['#ff6b78', '#ff0013', '#b3000d'],
-  USDT: ['#4fd3a6', '#26a17b', '#147054'],
-  USDC: ['#5b9fef', '#2775ca', '#1a4f8c'],
+const COIN_IMAGES: Record<string, string> = {
+  ETH: '/img/icon/eth-icon.png',
+  BNB: '/img/icon/binance-icon.png',
+  MATIC: '/img/icon/polygon-icon.png',
+  AVAX: '/img/icon/avax-icon.png',
+  FTM: '/img/icon/fantom-icon.svg',
+  CRO: '/img/icon/cronos-icon.svg',
+  TRX: '/img/icon/trx-icon.png',
+  SOL: '/img/icon/sol-icon.png',
+  BTC: '/img/icon/bitcoin-icon.png',
+  USDT: '/img/icon/USDT-logo.svg',
+  USDC: '/img/icon/USDC.png',
 }
 
-const NEUTRAL_RAMP: Ramp = ['#8b95a7', '#6b7382', '#454c59']
-
-const COIN_GLYPHS: Record<string, ReactElement> = {
-  ETH: (
-    <g fill="#fff">
-      <path d="M16 4 9.4 16 16 19.9Z" opacity=".6" />
-      <path d="M16 4 22.6 16 16 19.9Z" opacity=".95" />
-      <path d="M16 21.2 9.4 17.3 16 27.4Z" opacity=".6" />
-      <path d="M16 21.2 22.6 17.3 16 27.4Z" opacity=".95" />
-    </g>
-  ),
-  USDT: (
-    <g>
-      <ellipse
-        cx="16"
-        cy="15"
-        rx="6.6"
-        ry="2.7"
-        fill="none"
-        stroke="#fff"
-        strokeOpacity=".8"
-        strokeWidth="1.5"
-      />
-      <path d="M9.4 8.2h13.2v3.7h-4.7v13.9h-3.8V11.9H9.4Z" fill="#fff" />
-    </g>
-  ),
-  USDC: (
-    <g fill="#fff">
-      <circle cx="16" cy="16" r="7.2" fill="none" stroke="#fff" strokeWidth="1.8" />
-      <path d="M16 9.2v13.6M13.2 12.2h4.2c1.5 0 2.6.9 2.6 2.2S18.9 16.6 17.4 16.6H13.2M13.2 16.6h4.4c1.6 0 2.8.9 2.8 2.3s-1.2 2.3-2.8 2.3H13.2" fill="none" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" />
-    </g>
-  ),
-  BNB: (
-    <g fill="#fff">
-      <path d="M16 6.5 20.8 11.3 16 16.1 11.2 11.3 16 6.5z" />
-      <path d="M7.8 14.2 12 18.4 7.8 22.6 3.6 18.4 7.8 14.2z" opacity=".85" />
-      <path d="M24.2 14.2 28.4 18.4 24.2 22.6 20 18.4 24.2 14.2z" opacity=".85" />
-      <path d="M16 17.4 20.2 21.6 16 25.8 11.8 21.6 16 17.4z" />
-    </g>
-  ),
-  MATIC: (
-    <g fill="#fff">
-      <path d="M10.2 12.2 16 8.8l5.8 3.4v6.8L16 22.4l-5.8-3.4V12.2z" opacity=".95" />
-      <path d="M12.4 13.4 16 11.3l3.6 2.1v4.2L16 19.7l-3.6-2.1v-4.2z" opacity=".55" />
-    </g>
-  ),
-  AVAX: (
-    <g fill="#fff">
-      <path d="M16 7.2 22.8 24.2h-3.6l-1.4-3.4h-7.6l-1.4 3.4H5.2L16 7.2z" />
-      <path d="M13.2 17.2h5.6L16 11.4 13.2 17.2z" opacity=".55" />
-    </g>
-  ),
-  FTM: (
-    <g fill="#fff">
-      <circle cx="16" cy="16" r="7.4" fill="none" stroke="#fff" strokeWidth="1.8" />
-      <circle cx="16" cy="16" r="2.4" />
-      <path d="M16 8.8v3.2M16 20v3.2M8.8 16h3.2M20 16h3.2" stroke="#fff" strokeWidth="1.5" strokeLinecap="round" />
-    </g>
-  ),
-  CRO: (
-    <g fill="#fff">
-      <path d="M16 6.2 23.4 10.4v8.4L16 22.8 8.6 18.8v-8.4L16 6.2z" opacity=".95" />
-      <path d="M16 10.2 20.2 12.6v4.8L16 19.8 11.8 17.4v-4.8L16 10.2z" opacity=".5" />
-    </g>
-  ),
-  TRX: (
-    <g fill="#fff">
-      <path d="M8.2 8.4h15.6l-7.8 15.2L8.2 8.4z" opacity=".95" />
-      <path d="M12.2 10.2h7.6L16 18.4 12.2 10.2z" opacity=".55" />
-    </g>
-  ),
+const COIN_FALLBACK: Record<string, string> = {
+  ETH: '#627eea',
+  BNB: '#f3ba2f',
+  MATIC: '#8247e5',
+  AVAX: '#e84142',
+  FTM: '#1969ff',
+  CRO: '#002d74',
+  TRX: '#ff0013',
+  SOL: '#9945ff',
+  BTC: '#f7931a',
+  XLM: '#14b6e7',
+  USDT: '#26a17b',
+  USDC: '#2775ca',
 }
 
 export function CoinIcon({
@@ -123,47 +65,31 @@ export function CoinIcon({
   className?: string
 }): ReactElement {
   const key = typeof code === 'string' ? code.trim().toUpperCase() : ''
-  const glyph = COIN_GLYPHS[key]
-  const [light, base, dark] = COIN_RAMPS[key] ?? NEUTRAL_RAMP
-  const id = uid('ci', glyph ? key : 'fallback')
-  const initial = key.charAt(0) || '?'
+  const src = COIN_IMAGES[key]
 
+  if (src) {
+    return (
+      <img
+        src={src}
+        alt=""
+        aria-hidden="true"
+        className={cn('block shrink-0 rounded-full object-contain', className)}
+      />
+    )
+  }
+
+  const initial = key.charAt(0) || '?'
   return (
-    <svg
-      viewBox="0 0 32 32"
+    <span
       aria-hidden="true"
-      focusable="false"
-      className={cn('block shrink-0', className)}
-    >
-      <defs>
-        <linearGradient id={`${id}-b`} x1="16" y1="1" x2="16" y2="31" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor={light} />
-          <stop offset=".52" stopColor={base} />
-          <stop offset="1" stopColor={dark} />
-        </linearGradient>
-        <linearGradient id={`${id}-h`} x1="16" y1="2" x2="16" y2="19" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#fff" stopOpacity=".5" />
-          <stop offset="1" stopColor="#fff" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <circle cx="16" cy="16" r="15" fill={`url(#${id}-b)`} />
-      <ellipse cx="16" cy="11" rx="12.4" ry="8.8" fill={`url(#${id}-h)`} />
-      <circle cx="16" cy="16" r="14.4" fill="none" stroke="#fff" strokeOpacity=".22" strokeWidth="1" />
-      <circle cx="16" cy="16" r="15" fill="none" stroke="#000" strokeOpacity=".28" strokeWidth="1" />
-      {glyph ?? (
-        <text
-          x="16"
-          y="16.4"
-          textAnchor="middle"
-          dominantBaseline="central"
-          fontSize="14"
-          fontWeight="700"
-          fill="#fff"
-        >
-          {initial}
-        </text>
+      className={cn(
+        'grid shrink-0 place-items-center rounded-full text-[0.72em] font-bold text-white',
+        className,
       )}
-    </svg>
+      style={{ background: COIN_FALLBACK[key] ?? '#6b7382' }}
+    >
+      {initial}
+    </span>
   )
 }
 

@@ -334,3 +334,19 @@ model PredictionBet {
   @@index([roundId])
   @@index([userId, createdAt])
 }
+
+model VisitorLog {
+  id        String   @id @default(cuid())
+  ip        String
+  location  String?
+  country   String?
+  city      String?
+  path      String
+  userAgent String?
+  userId    String?
+  username  String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([ip])
+}

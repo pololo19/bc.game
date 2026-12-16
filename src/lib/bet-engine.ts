@@ -58,7 +58,8 @@ function validate(spec: InstantInput): string | null {
 
 /** How many uniform floats each game consumes from the byte stream. */
 function floatsNeeded(spec: InstantInput): number {
-  return spec.game === 'plinko' ? spec.input.rows : 1
+  if (spec.game === 'plinko') return spec.input.rows
+  return 1
 }
 
 function resolve(spec: InstantInput, serverSeed: string, clientSeed: string, nonce: number) {

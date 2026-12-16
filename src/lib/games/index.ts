@@ -9,6 +9,7 @@ export * from './mines'
 export * from './plinko'
 export * from './wheel'
 export * from './crash'
+export * from './coinflip'
 export * from './shuffle'
 
 export const GAMES = [
@@ -18,6 +19,7 @@ export const GAMES = [
   { slug: 'plinko', name: 'Plinko', tagline: 'Drop and pray', edge: '1%', accent: '#ff6b9d' },
   { slug: 'wheel', name: 'Wheel', tagline: 'Spin to win', edge: '1%', accent: '#a479ff' },
   { slug: 'crash', name: 'Crash', tagline: 'Cash out before the bust', edge: '1%', accent: '#ff5c5c' },
+  { slug: 'coinflip', name: 'Coinflip', tagline: 'Flip & build a streak', edge: '1%', accent: '#FBBF24' },
 ] as const
 
 export type GameSlug = (typeof GAMES)[number]['slug']

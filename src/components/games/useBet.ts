@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useRef, useState } from 'react'
+import { usdToStake } from '@/lib/currencies'
 import { holdWager } from '@/store/session'
 import { toast } from '@/store/toast'
 
@@ -33,12 +34,14 @@ export function useBet() {
       if (inFlight.current) return null
       inFlight.current = true
       setBusy(true)
-      const settleBalance = holdWager(payload.currency, payload.wager)
+      // UI stakes are USD; settle and debit in the selected coin.
+      const nativeWager = usdToStake(payload.wager, payload.currency)
+      const settleBalance = holdWager(payload.currency, nativeWager)
       try {
         const res = await fetch('/api/bet', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify(payload),
+          body: JSON.stringify({ ...payload, wager: nativeWager }),
         })
         const data = await res.json()
         if (!res.ok) throw new Error(data.error ?? 'Bet failed')

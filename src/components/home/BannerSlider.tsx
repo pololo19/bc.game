@@ -59,7 +59,7 @@ export function BannerSlider({ className }: { className?: string }) {
             <img
               src={src.replace(/ /g, '%20')}
               alt=""
-              className="aspect-[443/196] w-full rounded-xl object-cover"
+              className="aspect-[443/196] w-full rounded-2xl object-cover ring-1 ring-white/10 transition duration-300 hover:ring-brand/40"
             />
           </Link>
         )

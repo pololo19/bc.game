@@ -14,6 +14,9 @@ const BINANCE_SYMBOL: Record<string, string> = {
   FTM: 'FTMUSDT',
   CRO: 'CROUSDT',
   TRX: 'TRXUSDT',
+  SOL: 'SOLUSDT',
+  BTC: 'BTCUSDT',
+  XLM: 'XLMUSDT',
 }
 
 const FALLBACK: Record<string, number> = Object.fromEntries(

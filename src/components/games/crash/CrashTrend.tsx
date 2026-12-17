@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, type ReactElement } from 'react'
+import { createPortal } from 'react-dom'
 import { GripHorizontal, HelpCircle, X } from 'lucide-react'
 import { TRENBALL_GREEN_AT, TRENBALL_MOON_AT } from '@/lib/games/trenball'
 import { cn, formatMultiplier } from '@/lib/utils'
@@ -281,7 +282,15 @@ export function buildTrendRoad(history: CrashRound[]) {
   return cells
 }
 
-export function CrashTrend({ history, onClose }: { history: CrashRound[]; onClose: () => void }): ReactElement {
+export function CrashTrend({
+  history,
+  onClose,
+  anchor,
+}: {
+  history: CrashRound[]
+  onClose: () => void
+  anchor?: { top: number; right: number }
+}): ReactElement {
   const panelRef = useRef<HTMLDivElement>(null)
   const { pos, onPointerDown, onPointerMove, onPointerUp, onPointerCancel } = useDraggable(panelRef)
   const scroller = useRef<HTMLDivElement>(null)
@@ -299,9 +308,8 @@ export function CrashTrend({ history, onClose }: { history: CrashRound[]; onClos
   useEffect(() => {
     if (scroller.current) scroller.current.scrollLeft = scroller.current.scrollWidth
   }, [road])
-  return (
-    <>
-      <div ref={panelRef} role="dialog" aria-label="Round trend chart" className={cn('z-50 max-h-[calc(100dvh-1rem)] w-[min(92vw,18rem)] overflow-y-auto rounded-2xl border border-line-soft bg-panel p-2 shadow-2xl', pos ? 'fixed' : 'absolute top-full right-0 mt-2')} style={pos ? { left: pos.x, top: pos.y } : undefined}>
+  const panel = (
+      <div ref={panelRef} role="dialog" aria-label="Round trend chart" className="fixed z-[70] max-h-[calc(100dvh-1rem)] w-[min(92vw,18rem)] overflow-y-auto rounded-2xl border border-line-soft bg-panel p-2 shadow-2xl" style={pos ? { left: pos.x, top: pos.y } : anchor ? { top: anchor.top, right: anchor.right } : { top: '4.5rem', right: '1rem' }}>
         <div onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel} className="relative mb-2 flex h-6 touch-none select-none cursor-grab items-center justify-center active:cursor-grabbing">
           <GripHorizontal className="absolute left-1 size-3.5 text-faint" aria-hidden />
           <h3 className="text-sm font-semibold text-ink">Trend</h3>
@@ -328,6 +336,7 @@ export function CrashTrend({ history, onClose }: { history: CrashRound[]; onClos
           </div>
         </details>
       </div>
-    </>
   )
+
+  return createPortal(panel, document.body)
 }

@@ -611,7 +611,7 @@ export function CrashGame(): ReactElement {
 
   return (
     <section className="flex flex-col gap-4">
-      <div className="flex flex-col gap-4 lg:flex-row">
+      <div className="relative flex flex-col gap-4 lg:flex-row">
         {/* The board: chart, then everything you bet with, in one card. */}
         <div className="panel flex min-w-0 flex-1 flex-col overflow-hidden">
           <div className="flex flex-col gap-2 p-3">
@@ -712,8 +712,12 @@ export function CrashGame(): ReactElement {
           {betError && <p role="status" className="px-4 pb-3 text-xs text-danger">{betError}</p>}
         </div>
 
-        {/* The round's table, alongside the chart it belongs to. Classic and Trenball share this width. */}
-        <div className="crash-market-tabs flex flex-col gap-2 lg:w-80 lg:shrink-0 xl:w-[24.5rem]">
+        {/*
+          Names scroll inside this column. On desktop it is pinned to the
+          board's height (`inset-y-0`) so 90 rows cannot stretch the page;
+          the empty sibling only reserves width.
+        */}
+        <div className="crash-market-tabs z-10 flex max-h-[min(28rem,55vh)] min-h-0 flex-col gap-2 lg:absolute lg:inset-y-0 lg:right-0 lg:max-h-none lg:w-80 xl:w-[24.5rem]">
           {/*
             The switch sits here, over the list, because that is where BC.Game
             puts it — but it drives both halves of the board: pick Trenball and
@@ -728,6 +732,7 @@ export function CrashGame(): ReactElement {
             trenball={trenballBets}
           />
         </div>
+        <div className="hidden lg:block lg:w-80 lg:shrink-0 xl:w-[24.5rem]" aria-hidden />
       </div>
     </section>
   )

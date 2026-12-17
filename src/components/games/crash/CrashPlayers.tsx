@@ -152,6 +152,13 @@ function computeTotals(rows: readonly { currency: string; wager: string }[]): To
 }
 
 /**
+/** Split a list into two roughly equal columns, filling left first. */
+function splitColumns<T>(rows: readonly T[]): [T[], T[]] {
+  const mid = Math.ceil(rows.length / 2)
+  return [rows.slice(0, mid), rows.slice(mid)]
+}
+
+/**
  * Biggest bets first. Comparison uses the exact BigInt minor units parsed above
  * rather than parseFloat — same ordering, no float rounding at all. Either way this
  * value exists ONLY to order rows: the wager string itself is what gets displayed,
@@ -295,9 +302,9 @@ export function CrashPlayers({
     */
     <section
       aria-label={`${heading} bets in this round`}
-      className="panel flex flex-col overflow-hidden lg:min-h-0 lg:flex-1"
+      className="panel flex min-h-0 flex-1 flex-col overflow-hidden"
     >
-      <div className="flex min-h-0 flex-col lg:flex-1">
+      <div className="flex min-h-0 flex-1 flex-col">
         {/*
           Header --------------------------------------------------------------
           Trenball gets the two side bars instead of one headline: a single
@@ -344,104 +351,27 @@ export function CrashPlayers({
         </header>
         )}
 
-        {/*
-          Table -------------------------------------------------------------
-          Fixed max height + always-on thin scrollbar so a 50+ player board
-          stays scrollable beside the chart instead of stretching the page.
-        */}
-        <div className="crash-players-scroll min-h-0 max-h-[min(28rem,55vh)] overflow-y-auto lg:max-h-[min(36rem,70vh)]">
+        {/* Names fill this pane; extra rows scroll instead of stretching it. */}
+        <div className="crash-players-scroll min-h-0 flex-1 overflow-y-auto">
           {mode === 'classic' ? (
-            <table className="w-full table-fixed text-sm">
-              <caption className="sr-only">Classic bets in the current crash round</caption>
-              <colgroup>
-                <col className="w-[42%]" />
-                <col className="w-[22%]" />
-                <col className="w-[36%]" />
-              </colgroup>
-              <thead>
-                <tr className="text-left text-xs text-faint">
-                  <th scope="col" className="bg-panel sticky top-0 px-4 py-2 font-medium">
-                    Player
-                  </th>
-                  <th scope="col" className="bg-panel sticky top-0 px-4 py-2 font-medium">
-                    Cashout
-                  </th>
-                  <th scope="col" className="bg-panel sticky top-0 px-4 py-2 text-right font-medium">
-                    Amount
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {visiblePlayers.length === 0 && (
-                  <tr>
-                    <td colSpan={3} className="px-4 py-16 text-center text-sm text-faint">
-                      <Dice5 className="mx-auto mb-5 size-12 text-muted/25" strokeWidth={1.25} aria-hidden />
-                      <p>No bets in this round yet.</p>
-                      <p className="mt-2 text-xs">Be the first to place a bet!</p>
-                    </td>
-                  </tr>
-                )}
-
-                {visiblePlayers.map((p) => {
-                  const isMe = currentUsername !== undefined && p.username === currentUsername
-                  // Local const so TS narrows `number | null` for the branch below.
-                  const cashedAt = p.cashedOutAt
-                  const lost = crashed && cashedAt === null
-                  const minor = wagerMinor(p.wager, p.currency)
-                  const usd = minor === null ? null : toUsdMinor(minor, p.currency)
-                  const amountLabel = usd === null ? p.wager : formatUsd(usd)
-
-                  return (
-                    <tr
-                      key={p.username}
-                      className={cn(
-                        'border-t border-line-soft/60',
-                        isMe ? 'bg-brand/10' : 'hover:bg-elevated/40',
-                      )}
-                    >
-                      <td className="px-4 py-2.5">
-                        <div className="min-w-0 truncate" title={p.anonymous ? 'Hidden' : p.username}>
-                          <PlayerName username={p.username} anonymous={p.anonymous} isMe={isMe} />
-                        </div>
-                      </td>
-
-                      <td className="tabular px-4 py-2.5 font-medium">
-                        {cashedAt !== null ? (
-                          <span
-                            className="text-brand"
-                            title={`Cashed out for ${p.payout} ${p.currency}`}
-                          >
-                            {formatMultiplier(cashedAt)}
-                          </span>
-                        ) : lost ? (
-                          <span className="text-faint" title="Did not cash out before the crash">
-                            —
-                          </span>
-                        ) : (
-                          <span className="text-faint" title="Still in the round">
-                            —
-                          </span>
-                        )}
-                      </td>
-
-                      <td className="px-4 py-2.5 text-right">
-                        <div
-                          className={cn(
-                            'flex min-w-0 items-center justify-end gap-1.5 font-semibold',
-                            lost ? 'text-faint' : 'text-ink',
-                          )}
-                          title={`${amountLabel} · ${p.wager} ${p.currency}`}
-                        >
-                          <span className="tabular min-w-0 truncate">{amountLabel}</span>
-                          <CoinIcon code={p.currency} className="size-4 shrink-0" />
-                          <span className="sr-only">{p.currency}</span>
-                        </div>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
+            visiblePlayers.length === 0 ? (
+              <div className="px-4 py-16 text-center text-sm text-faint">
+                <Dice5 className="mx-auto mb-5 size-12 text-muted/25" strokeWidth={1.25} aria-hidden />
+                <p>No bets in this round yet.</p>
+                <p className="mt-2 text-xs">Be the first to place a bet!</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-3 px-3 pt-1 pb-3">
+                {splitColumns(visiblePlayers).map((column, index) => (
+                  <ClassicColumn
+                    key={index}
+                    rows={column}
+                    crashed={crashed}
+                    currentUsername={currentUsername}
+                  />
+                ))}
+              </div>
+            )
           ) : (
             /*
               TRENBALL — two columns, bear and bull, the way the market itself
@@ -555,6 +485,93 @@ function SideTotal({
         {formatUsd(usdMinor)}
       </span>
     </div>
+  )
+}
+
+/** One half of the Classic list — same density as a Trenball column. */
+function ClassicColumn({
+  rows,
+  crashed,
+  currentUsername,
+}: {
+  rows: CrashPlayerRow[]
+  crashed: boolean
+  currentUsername?: string
+}): ReactElement {
+  return (
+    <div className="min-w-0">
+      <div className="bg-panel sticky top-0 z-10 flex items-center justify-between gap-3 px-2.5 pt-3 pb-2 text-sm font-medium text-muted">
+        <span>Player</span>
+        <span>Bet</span>
+      </div>
+      <ul aria-label="Classic bets" className="flex flex-col gap-1">
+        {rows.map((player) => (
+          <ClassicRow
+            key={player.username}
+            player={player}
+            crashed={crashed}
+            isMe={currentUsername !== undefined && player.username === currentUsername}
+          />
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function ClassicRow({
+  player,
+  crashed,
+  isMe,
+}: {
+  player: CrashPlayerRow
+  crashed: boolean
+  isMe: boolean
+}): ReactElement {
+  const cashedAt = player.cashedOutAt
+  const lost = crashed && cashedAt === null
+  const minor = wagerMinor(player.wager, player.currency)
+  const usd = minor === null ? null : toUsdMinor(minor, player.currency)
+  const amountLabel = usd === null ? player.wager : formatUsd(usd)
+
+  return (
+    <li
+      title={`${player.username} · ${amountLabel} · ${player.wager} ${player.currency}`}
+      className={cn(
+        'flex items-center justify-between gap-2 rounded-xl px-2.5 py-2',
+        isMe ? 'bg-brand/15' : 'hover:bg-elevated/50',
+      )}
+    >
+      <span className="flex min-w-0 items-center gap-2">
+        <span className="min-w-0 text-sm leading-5 font-medium text-ink">
+          <PlayerName
+            username={player.username}
+            anonymous={player.anonymous}
+            isMe={isMe}
+            prominent
+            letters={6}
+          />
+        </span>
+        {cashedAt !== null ? (
+          <span className="tabular shrink-0 text-xs font-semibold text-brand" title={`Cashed out for ${player.payout} ${player.currency}`}>
+            {formatMultiplier(cashedAt)}
+          </span>
+        ) : (
+          <span className="text-faint" title={lost ? 'Did not cash out before the crash' : 'Still in the round'}>
+            —
+          </span>
+        )}
+      </span>
+      <span
+        className={cn(
+          'tabular flex shrink-0 items-center gap-1.5 text-sm leading-5 font-semibold',
+          lost ? 'text-faint' : 'text-ink',
+        )}
+      >
+        <span>{amountLabel}</span>
+        <CoinIcon code={player.currency} className="size-[18px]" />
+        <span className="sr-only">{player.currency}</span>
+      </span>
+    </li>
   )
 }
 

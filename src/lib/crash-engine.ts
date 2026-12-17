@@ -3,7 +3,7 @@ import { Prisma } from '@prisma/client'
 import { prisma } from './db'
 import { credit, debit, trackWager } from './wallet'
 import { publish } from './events'
-import { fromMinor, isCurrency, toUsdMinor } from './currencies'
+import { fromMinor, isCurrency, randomCurrencyCode, stakeFromUsd, toMinor, toUsdMinor } from './currencies'
 import { CRASH_BETTING_MS, CRASH_SETTLE_MS, CRASH_CHAIN_LENGTH, multiplierAt } from './games/crash'
 import {
   TRENBALL_PICKS,
@@ -309,6 +309,75 @@ class CrashEngine {
       now: Date.now(),
     }
     this.broadcast()
+    void this.autoFillCrowd()
+  }
+
+  /**
+   * Seat demo @bot.local profiles so the right-hand player list fills the
+   * panel even when `bots:live` is not running. Skip with CRASH_AUTO_CROWD=0.
+   */
+  private async autoFillCrowd() {
+    if (process.env.CRASH_AUTO_CROWD === '0') return
+    const envCount = Number.parseInt(process.env.CRASH_BOTS ?? '', 10)
+    const target =
+      Number.isFinite(envCount) && envCount > 0
+        ? Math.min(200, Math.max(40, envCount))
+        : 70 + Math.floor(Math.random() * 41)
+    try {
+      const bots = await prisma.user.findMany({
+        where: { email: { endsWith: '@bot.local' } },
+        select: { id: true, username: true },
+        take: Math.max(target * 3, 240),
+        orderBy: { createdAt: 'asc' },
+      })
+      if (bots.length === 0) return
+      for (let i = bots.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1))
+        ;[bots[i], bots[j]] = [bots[j], bots[i]]
+      }
+      const stakeUsd = () => {
+        const roll = Math.random()
+        let amount: number
+        if (roll < 0.35) amount = 0.2 + Math.random() * 4.8
+        else if (roll < 0.7) amount = 5 + Math.random() * 25
+        else if (roll < 0.9) amount = 30 + Math.random() * 90
+        else amount = 120 + Math.random() * 380
+        return Math.round(amount * 20) / 20
+      }
+      const cashout = () => {
+        const roll = Math.random()
+        if (roll < 0.08) return null
+        if (roll < 0.45) return Number((1.15 + Math.random() * 0.85).toFixed(2))
+        if (roll < 0.75) return Number((2.0 + Math.random() * 3.0).toFixed(2))
+        if (roll < 0.92) return Number((5.0 + Math.random() * 10.0).toFixed(2))
+        return Number((15.0 + Math.random() * 35.0).toFixed(2))
+      }
+      const seats = bots.slice(0, target).map((bot) => {
+        const currency = randomCurrencyCode()
+        return {
+          userId: bot.id,
+          username: bot.username,
+          currency,
+          wager: toMinor(stakeFromUsd(stakeUsd(), currency)),
+          autoCashout: cashout(),
+        }
+      })
+      const trenballSeats = bots.slice(0, target).map((bot, index) => {
+        const currency = randomCurrencyCode()
+        const pick = TRENBALL_PICKS[index % TRENBALL_PICKS.length]
+        return {
+          userId: bot.id,
+          username: bot.username,
+          currency,
+          wager: toMinor(stakeFromUsd(stakeUsd(), currency)),
+          pick,
+        }
+      })
+      await this.placeCrowd(seats, trenballSeats)
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      console.warn('[crash] auto crowd skipped:', message.split('\n')[0])
+    }
   }
 
   /**

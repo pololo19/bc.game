@@ -8,6 +8,7 @@ import {
   useState,
   type ReactElement,
 } from 'react'
+import { createPortal } from 'react-dom'
 import { useDraggable } from './useDraggable'
 import { ChevronLeft, ChevronRight, Copy, Grip, GripHorizontal, History, X } from 'lucide-react'
 import { Tabs } from '@/components/ui/Tabs'
@@ -51,6 +52,18 @@ const ICON_BUTTON =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ' +
   'disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent'
 
+/** Pin a floating panel just under a toolbar button, right-aligned to it. */
+export type PanelAnchor = { top: number; right: number }
+
+function anchorBelow(el: HTMLElement | null): PanelAnchor | undefined {
+  if (!el) return undefined
+  const rect = el.getBoundingClientRect()
+  return {
+    top: rect.bottom + 8,
+    right: Math.max(8, window.innerWidth - rect.right),
+  }
+}
+
 function iconButtonTone(active: boolean): string {
   return active
     ? 'border-line bg-elevated text-ink'
@@ -89,6 +102,10 @@ export function CrashHistory({ history }: { history: CrashHistoryEntry[] }): Rea
   const isEmpty = rounds.length === 0
 
   const stripRef = useRef<HTMLDivElement>(null)
+  const historyBtnRef = useRef<HTMLButtonElement>(null)
+  const trendBtnRef = useRef<HTMLButtonElement>(null)
+  const [historyAnchor, setHistoryAnchor] = useState<PanelAnchor>()
+  const [trendAnchor, setTrendAnchor] = useState<PanelAnchor>()
   const newest = rounds[0]?.roundIndex
 
   /**
@@ -109,11 +126,12 @@ export function CrashHistory({ history }: { history: CrashHistoryEntry[] }): Rea
   const closeTrend = useCallback(() => setTrendOpen(false), [])
 
   function openPanel(): void {
+    setHistoryAnchor(anchorBelow(historyBtnRef.current))
     setPanelOpen(true)
-    setTrendOpen(false)
   }
 
   function toggleTrend(): void {
+    if (!trendOpen) setTrendAnchor(anchorBelow(trendBtnRef.current))
     setTrendOpen(!trendOpen)
   }
 
@@ -178,6 +196,7 @@ export function CrashHistory({ history }: { history: CrashHistoryEntry[] }): Rea
           {/* Inset, not a divider: a tile of its own floating on the rail,
               which is how the reference separates it from the results. */}
           <button
+            ref={historyBtnRef}
             type="button"
             onClick={openPanel}
             disabled={isEmpty}
@@ -196,8 +215,9 @@ export function CrashHistory({ history }: { history: CrashHistoryEntry[] }): Rea
         </div>
 
         {/* `relative` anchors the Trend popover to the button that opens it. */}
-        <div className="relative shrink-0">
+        <div className="relative z-[70] shrink-0">
           <button
+            ref={trendBtnRef}
             type="button"
             onClick={toggleTrend}
             disabled={isEmpty}
@@ -217,11 +237,13 @@ export function CrashHistory({ history }: { history: CrashHistoryEntry[] }): Rea
             <Grip className="size-4" aria-hidden />
           </button>
 
-          {trendOpen && !isEmpty && <CrashTrend history={rounds} onClose={closeTrend} />}
+          {trendOpen && !isEmpty && (
+            <CrashTrend history={rounds} onClose={closeTrend} anchor={trendAnchor} />
+          )}
         </div>
       </div>
 
-      <HistoryPanel open={panelOpen} onClose={closePanel} rounds={rounds} />
+      <HistoryPanel open={panelOpen} onClose={closePanel} rounds={rounds} anchor={historyAnchor} />
     </section>
   )
 }
@@ -291,10 +313,12 @@ function HistoryPanel({
   open,
   onClose,
   rounds,
+  anchor,
 }: {
   open: boolean
   onClose: () => void
   rounds: CrashRound[]
+  anchor?: PanelAnchor
 }): ReactElement | null {
   const [tab, setTab] = useState<ModalTab>('analysis')
   const [archive, setArchive] = useState<CrashRound[] | null>(null)
@@ -345,19 +369,19 @@ function HistoryPanel({
 
   if (!open) return null
 
-  return (
+  const panel = (
     <div
       ref={panelRef}
       role="dialog"
       aria-label="Round history"
-      className={cn(
-        'panel fixed z-50 flex max-h-[75dvh] w-[min(92vw,20rem)] flex-col overflow-hidden bg-panel shadow-2xl',
-        // Only the OPENING position is CSS-centred — once `pos` exists (the
-        // panel has been dragged at least once) it is pinned by inline
-        // `left`/`top` instead, so the two must never both apply at once.
-        pos === null && 'top-[min(3.25rem,5vh)] left-1/2 -translate-x-1/2',
-      )}
-      style={pos ? { left: pos.x, top: pos.y } : undefined}
+      className="panel fixed z-[70] flex max-h-[75dvh] w-[min(92vw,20rem)] flex-col overflow-hidden bg-panel shadow-2xl"
+      style={
+        pos
+          ? { left: pos.x, top: pos.y }
+          : anchor
+            ? { top: anchor.top, right: anchor.right }
+            : { top: '4.5rem', right: '1rem' }
+      }
     >
       {/* The drag handle. `touch-none` stops a touch-drag here from also
           scrolling the page underneath — the same reason a native app disables
@@ -420,6 +444,8 @@ function HistoryPanel({
       </div>
     </div>
   )
+
+  return createPortal(panel, document.body)
 }
 
 /**

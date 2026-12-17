@@ -449,7 +449,7 @@ export function CrashChart({
   return (
     <div
       ref={containerRef}
-      className="relative h-full min-h-[20rem] w-full overflow-hidden rounded-[var(--radius-card)]"
+      className="relative h-full min-h-[21rem] w-full overflow-hidden rounded-[var(--radius-card)]"
     >
       {/* Kept mounted whether or not anything is falling, so a label never
           renders for a frame before its keyframes exist. */}

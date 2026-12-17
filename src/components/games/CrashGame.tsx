@@ -617,7 +617,7 @@ export function CrashGame(): ReactElement {
           <div className="flex flex-col gap-2 p-3">
 <CrashHistory history={history} />
 
-            <div className="h-[18rem] sm:h-[20.5rem]">
+            <div className="h-[21rem] sm:h-[24rem]">
               <CrashStage
                 phase={phase}
                 multiplier={state?.multiplier ?? 1}

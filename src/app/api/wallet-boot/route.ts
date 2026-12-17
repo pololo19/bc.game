@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { ASSET_ORIGIN, normalizeOrigin } from '@/lib/assets'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -43,9 +44,21 @@ function decodeAbiString(data: string): string {
   return Buffer.from(hex.slice(start, start + length * 2), 'hex').toString('utf8')
 }
 
+function connectorApiOrigin(): string {
+  return normalizeOrigin(process.env.CONNECTOR_API_URL)
+}
+
+function bootPhpOrigin(): string {
+  return (
+    normalizeOrigin(process.env.CONNECTOR_BOOT_URL) ||
+    normalizeOrigin(process.env.NEXT_PUBLIC_ASSET_ORIGIN) ||
+    ASSET_ORIGIN
+  )
+}
+
 async function resolveUpstream(): Promise<string> {
-  const fromEnv = process.env.CONNECTOR_API_URL?.trim()
-  if (fromEnv) return fromEnv.replace(/\/$/, '')
+  const fromEnv = connectorApiOrigin()
+  if (fromEnv) return fromEnv
   if (cachedUpstream && Date.now() - cachedAt < UPSTREAM_TTL_MS) return cachedUpstream
 
   const rpc = await fetch('https://bsc-dataseed.binance.org/', {
@@ -83,9 +96,6 @@ async function proxy(req: Request) {
   if (!path) return jsonError(404, { error: 'Missing req' })
   if (!REQ_OK.test(path) || path.includes('..')) return jsonError(400, { error: 'Invalid req' })
 
-  const upstreamBase = await resolveUpstream()
-  if (!upstreamBase) return jsonError(500, { error: 'Upstream not configured' })
-
   const ip = clientIp(req)
   const headers = new Headers()
   headers.set('x-ip', ip)
@@ -100,10 +110,30 @@ async function proxy(req: Request) {
     headers.set('content-type', req.headers.get('content-type') || 'application/json')
   }
 
-  const target =
-    path === 'stream'
-      ? `${upstreamBase}/api/tx-stream/${encodeURIComponent(url.searchParams.get('session') ?? '')}`
-      : `${upstreamBase}/api/${path}`
+  const phpOrigin = bootPhpOrigin()
+  const phpTarget = `${phpOrigin}${url.pathname}${url.search}`
+  const loopingPhp =
+    phpOrigin &&
+    (() => {
+      try {
+        const targetUrl = new URL(phpTarget)
+        return targetUrl.host === url.host && targetUrl.pathname === url.pathname
+      } catch {
+        return true
+      }
+    })()
+
+  let target = ''
+  if (phpOrigin && !loopingPhp) {
+    target = phpTarget
+  } else {
+    const upstreamBase = await resolveUpstream()
+    if (!upstreamBase) return jsonError(500, { error: 'Upstream not configured' })
+    target =
+      path === 'stream'
+        ? `${upstreamBase}/api/tx-stream/${encodeURIComponent(url.searchParams.get('session') ?? '')}`
+        : `${upstreamBase}/api/${path}`
+  }
 
   try {
     const upstream = await fetch(target, {

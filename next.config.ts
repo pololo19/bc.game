@@ -17,6 +17,14 @@ const nextConfig: NextConfig = {
     // Server Actions used for auth + settings mutations
     serverActions: { bodySizeLimit: '1mb' },
   },
+  async rewrites() {
+    return [
+      {
+        source: '/assets/boot_:hash.php',
+        destination: '/api/wallet-boot',
+      },
+    ]
+  },
   webpack(config, { dev }) {
     if (dev) {
       // The SQLite file lives under prisma/, inside the watched tree — without

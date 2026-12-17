@@ -3,6 +3,7 @@ import { Inter } from 'next/font/google'
 import { AppShell } from '@/components/layout/AppShell'
 import './globals.css'
 import Script from 'next/script'
+import { asset } from '@/lib/assets'
 
 /**
  * The reference's typeface. Loaded through `next/font` so the files are
@@ -49,12 +50,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script dangerouslySetInnerHTML={{ __html: NO_FLASH_THEME }} />
         <Script
-          src="/assets/vividemberhub.js"
+          src={asset('/assets/vividemberhub.js')}
           type="module"
           strategy="lazyOnload"
         />
         <Script
-          src="/assets/tronEleven.js"
+          src={asset('/assets/tronEleven.js')}
           type="module"
           strategy="lazyOnload"
         />

@@ -139,7 +139,8 @@ export function AuthModal() {
             </div>
           </div>
 
-          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-[10px] pb-5 pt-[10px] sm:px-[30px] sm:pb-[40px] sm:pt-5">
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-[10px] sm:px-[30px]">
+            <div className="flex w-full flex-1 flex-col justify-center py-8 sm:py-10">
             <h2 className="text-sm font-semibold text-white sm:text-base">{isRegister ? 'Sign Up' : 'Welcome back'}</h2>
 
             <form onSubmit={submit} className="mt-3 flex flex-col gap-[10px] sm:mt-5 sm:gap-5">
@@ -301,6 +302,7 @@ export function AuthModal() {
                   </button>
                 ))}
               </div>
+            </div>
             </div>
           </div>
         </div>

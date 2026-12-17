@@ -5,7 +5,6 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import {
   ChevronDown,
-  Crown,
   HeartHandshake,
   History,
   Menu,
@@ -60,7 +59,6 @@ export function Sidebar({ open, onClose, collapsed, onToggleCollapse }: Props) {
   useEffect(() => {
     const hrefs = [
       '/casino',
-      '/pragmatic',
       '/lottery',
       '/vip',
       '/wallet',
@@ -212,7 +210,6 @@ export function Sidebar({ open, onClose, collapsed, onToggleCollapse }: Props) {
             </div>
 
             <div className={group}>
-              <SideLink href="/pragmatic" label="Pragmatic Play" pathname={pathname} onClick={onClose} icon={<Crown className="size-5 text-[#FBBF24]" />} />
               <SideLink href="/lottery" label="Lottery" pathname={pathname} onClick={onClose} icon={<Ticket className="size-5" />} />
             </div>
 

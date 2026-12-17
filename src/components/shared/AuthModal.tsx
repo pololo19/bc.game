@@ -79,6 +79,7 @@ export function AuthModal() {
       await refresh()
       if (isRegister) {
         clearReferralCode()
+        toast.success('$1,000 signup bonus credited')
         if (data.referralBonus?.amount) {
           toast.success(
             `Referral bonus +${data.referralBonus.amount} ${data.referralBonus.currency} credited`,
@@ -122,9 +123,19 @@ export function AuthModal() {
             <div className="absolute inset-x-0 bottom-2 top-6 flex flex-col items-center justify-between text-center sm:bottom-[50px] sm:top-[30px]">
               <p className="text-[15px] font-semibold text-[#38BDF8] sm:text-2xl">WELCOME TO</p>
               <img src="/img/auth/logo.png" alt="" className="w-[100px] object-contain sm:w-[160px] md:w-[220px]" />
-              <p className="hidden px-5 text-[15px] font-semibold text-[#38BDF8] sm:block sm:text-[28px] sm:leading-tight">
-                START YOUR GAME JOURNEY NOW
-              </p>
+              {isRegister ? (
+                <div className="hidden px-6 sm:block">
+                  <p className="text-[11px] font-bold uppercase tracking-[0.28em] text-[#7CE6FF]">Limited welcome offer</p>
+                  <p className="mt-1 bg-gradient-to-r from-[#FFF6C2] via-[#FFE08A] to-[#F5C518] bg-clip-text text-[44px] font-black leading-none tracking-tight text-transparent drop-shadow-[0_0_24px_rgba(245,197,24,0.35)]">
+                    $1,000
+                  </p>
+                  <p className="mt-1 text-sm font-semibold uppercase tracking-[0.18em] text-white">Signup bonus</p>
+                </div>
+              ) : (
+                <p className="hidden px-5 text-[15px] font-semibold text-[#38BDF8] sm:block sm:text-[28px] sm:leading-tight">
+                  START YOUR GAME JOURNEY NOW
+                </p>
+              )}
             </div>
           </div>
 
@@ -246,7 +257,9 @@ export function AuthModal() {
                 className="flex w-full items-center justify-between rounded-xl bg-[linear-gradient(180deg,rgba(0,99,122,0)_-4.88%,#00BAE6_99.99%)] py-[5px] pl-10 pr-[17px] shadow-[inset_0_1px_2px_0_#7CE6FF] disabled:opacity-70"
               >
                 <span />
-                <span className="text-sm text-white">{busy ? 'Please wait…' : 'Continue'}</span>
+                <span className="text-sm font-semibold text-white">
+                  {busy ? 'Please wait…' : isRegister ? 'Claim $1,000 bonus' : 'Continue'}
+                </span>
                 <span className="flex size-[34px] items-center justify-center rounded-xl bg-white/20">
                   <img src="/img/icon/arrow-right.png" alt="" className="size-[14px]" />
                 </span>
@@ -254,7 +267,7 @@ export function AuthModal() {
             </form>
 
             <p className="mt-[10px] text-center text-xs text-[#98A7B5] sm:mt-[19px] sm:text-sm">
-              {isRegister ? 'Already have an account?' : 'New to Bonenza?'}{' '}
+              {isRegister ? 'Already have an account?' : 'New to Bonenza? Get $1,000 free'}{' '}
               <button
                 type="button"
                 onClick={() => switchMode(isRegister ? 'login' : 'register')}

@@ -1,16 +1,13 @@
 'use client'
 
-import { useRef, useState, type ReactNode } from 'react'
+import { useRef, useState } from 'react'
 import Link from 'next/link'
-import { ArrowRight, Dices, Play, Spade, Sparkles, Trophy } from 'lucide-react'
+import { ArrowRight, Play } from 'lucide-react'
 import { GAMES } from '@/lib/games'
-import { PRAGMATIC_GAMES } from '@/lib/pragmatic'
 import type { GameSlug } from '@/components/art/GameArt'
 import { useSession } from '@/store/session'
 import { toast } from '@/store/toast'
 import { LiveBets } from '@/components/shared/LiveBets'
-import { PragmaticCard } from '@/components/shared/PragmaticCard'
-import { BannerSlider } from './BannerSlider'
 import { BonanzaGameCard } from './BonanzaGameCard'
 
 export function BonanzaHome() {
@@ -104,43 +101,8 @@ export function BonanzaHome() {
         </div>
       </section>
 
-      <div className="relative z-[1] mt-6 grid gap-3 sm:mt-8 sm:grid-cols-2 lg:grid-cols-4">
-        <HubCard
-          href="/casino"
-          title="Casino"
-          subtitle="Originals, live & slots"
-          accent="#24ee89"
-          icon={<Dices className="size-6" />}
-        />
-        <HubCard
-          href="/pragmatic"
-          title="Slots"
-          subtitle="Pragmatic mega wins"
-          accent="#f6c945"
-          icon={<Sparkles className="size-6" />}
-        />
-        <HubCard
-          href="/game/crash"
-          title="Crash"
-          subtitle="Cash out before it pops"
-          accent="#5b8cff"
-          icon={<Spade className="size-6" />}
-        />
-        <HubCard
-          href="/vip"
-          title="VIP Club"
-          subtitle="Rakeback & exclusive perks"
-          accent="#a479ff"
-          icon={<Trophy className="size-6" />}
-        />
-      </div>
-
       <div className="relative z-[1] mt-8 flex flex-col gap-8 sm:mt-10 sm:gap-12">
-        <BannerSlider />
-
         <GameRow title="Bonenza Originals" href="/casino" games={rated} />
-
-        <PragmaticRow />
 
         <button type="button" onClick={deposit} className="group relative block w-full overflow-hidden rounded-2xl text-left ring-1 ring-white/10">
           <img src="/img/octopus.png" alt="" className="hidden w-full object-cover transition duration-500 group-hover:scale-[1.02] lg:block" />
@@ -231,35 +193,6 @@ export function BonanzaHome() {
   )
 }
 
-function HubCard({
-  href,
-  title,
-  subtitle,
-  accent,
-  icon,
-}: {
-  href: string
-  title: string
-  subtitle: string
-  accent: string
-  icon: ReactNode
-}) {
-  return (
-    <Link href={href} className="hub-card group flex min-h-[108px] items-end p-4" style={{ ['--hub-accent' as string]: accent }}>
-      <div
-        className="absolute right-3 top-3 grid size-11 place-items-center rounded-xl border border-white/10 bg-black/25 text-white/90 backdrop-blur-sm transition-transform duration-300 group-hover:scale-110"
-        style={{ color: accent, boxShadow: `0 0 24px ${accent}33` }}
-      >
-        {icon}
-      </div>
-      <div>
-        <p className="text-lg font-extrabold tracking-tight text-white uppercase">{title}</p>
-        <p className="mt-0.5 text-xs text-muted">{subtitle}</p>
-      </div>
-    </Link>
-  )
-}
-
 function GameRow({
   title,
   href,
@@ -332,75 +265,6 @@ function GameRow({
         {games.map((game) => (
           <div key={title + game.slug} className="w-[42%] shrink-0 sm:w-[180px] lg:w-[200px]">
             <BonanzaGameCard slug={game.slug} name={game.name} tagline={game.tagline} />
-          </div>
-        ))}
-      </div>
-    </section>
-  )
-}
-
-function PragmaticRow() {
-  const trackRef = useRef<HTMLDivElement>(null)
-  const drag = useRef({ active: false, moved: false, startX: 0, scrollLeft: 0 })
-
-  function onMouseDown(e: React.MouseEvent<HTMLDivElement>) {
-    const el = trackRef.current
-    if (!el) return
-    drag.current = {
-      active: true,
-      moved: false,
-      startX: e.pageX - el.offsetLeft,
-      scrollLeft: el.scrollLeft,
-    }
-  }
-
-  function onMouseMove(e: React.MouseEvent<HTMLDivElement>) {
-    if (!drag.current.active) return
-    const el = trackRef.current
-    if (!el) return
-    const x = e.pageX - el.offsetLeft
-    const walk = x - drag.current.startX
-    if (Math.abs(walk) > 5) drag.current.moved = true
-    el.scrollLeft = drag.current.scrollLeft - walk
-  }
-
-  function endDrag() {
-    drag.current.active = false
-  }
-
-  function onClickCapture(e: React.MouseEvent<HTMLDivElement>) {
-    if (drag.current.moved) {
-      e.preventDefault()
-      e.stopPropagation()
-      drag.current.moved = false
-    }
-  }
-
-  return (
-    <section>
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <h2 className="section-title text-base sm:text-xl">
-          <Sparkles className="size-4 text-gold" aria-hidden />
-          Hot Slots
-        </h2>
-        <Link href="/pragmatic" className="inline-flex items-center gap-1 text-xs font-semibold text-muted hover:text-brand sm:text-sm">
-          All
-          <ArrowRight className="size-3.5" />
-        </Link>
-      </div>
-      <div
-        ref={trackRef}
-        onMouseDown={onMouseDown}
-        onMouseMove={onMouseMove}
-        onMouseUp={endDrag}
-        onMouseLeave={endDrag}
-        onClickCapture={onClickCapture}
-        onDragStart={(e) => e.preventDefault()}
-        className="no-scrollbar -my-3 flex cursor-grab select-none gap-3 overflow-x-auto py-3 active:cursor-grabbing"
-      >
-        {PRAGMATIC_GAMES.map((game) => (
-          <div key={game.slug} className="w-[42%] shrink-0 sm:w-[180px] lg:w-[200px]">
-            <PragmaticCard game={game} />
           </div>
         ))}
       </div>

@@ -7,7 +7,7 @@
  * Postgres LISTEN/NOTIFY) — nothing else in the app touches the transport.
  */
 
-export type EventChannel = 'bets' | 'chat' | 'crash'
+export type EventChannel = 'bets' | 'chat' | 'crash' | 'balance'
 
 type Listener = (data: unknown) => void
 

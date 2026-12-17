@@ -75,6 +75,17 @@ export function DepositModal() {
       prompt={onChain ? '' : prompt}
       onClose={closeDeposit}
       full={onChain}
+      artFooter={
+        isDeposit ? (
+          <div className="hidden sm:block">
+            <p className="text-[11px] font-bold uppercase tracking-[0.28em] text-[#7CE6FF]">First deposit bonus</p>
+            <p className="mt-1 bg-gradient-to-r from-[#FFF6C2] via-[#FFE08A] to-[#F5C518] bg-clip-text text-[40px] font-black leading-none tracking-tight text-transparent drop-shadow-[0_0_24px_rgba(245,197,24,0.35)]">
+              +180%
+            </p>
+            <p className="mt-1 text-sm font-semibold uppercase tracking-[0.18em] text-white">Deposit rewards</p>
+          </div>
+        ) : undefined
+      }
     >
       {onChain ? (
         <OnChainDeposit onBack={() => setView('methods')} />
@@ -82,6 +93,12 @@ export function DepositModal() {
         <div className="mt-3 grid gap-[10px] sm:mt-5">
           {isDeposit ? (
             <>
+              <div className="flex items-center gap-2 rounded-xl border border-[#00BAE6]/25 bg-[#00BAE6]/10 px-3 py-2.5 text-[12px] font-medium text-[#7CE6FF]">
+                <Gift className="size-4 shrink-0 text-[#F5C518]" />
+                <span>
+                  Get <span className="font-bold text-[#FFE08A]">+180%</span> rewards on your deposit
+                </span>
+              </div>
               {WALLET_CONNECT_OPTIONS.map((option) => (
                 <WalletNetworkButton
                   key={option.id}

@@ -13,9 +13,11 @@ interface WalletModalLayoutProps {
   children: ReactNode
   /** Single-panel dialog with no brand artwork — used by on-chain deposit. */
   full?: boolean
+  /** Bottom caption on the left artwork (e.g. deposit bonus). */
+  artFooter?: ReactNode
 }
 
-export function WalletModalLayout({ titleId, title, prompt, onClose, children, full }: WalletModalLayoutProps) {
+export function WalletModalLayout({ titleId, title, prompt, onClose, children, full, artFooter }: WalletModalLayoutProps) {
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') onClose()
@@ -54,8 +56,10 @@ export function WalletModalLayout({ titleId, title, prompt, onClose, children, f
           {!full && (
             <div className="relative h-[168px] shrink-0 bg-[#1B1C20] sm:h-auto sm:min-h-[min(520px,100dvh)] sm:w-1/2">
               <img src="/img/auth/background.png" alt="" className="absolute inset-0 h-full w-full object-cover brightness-75" />
-              <div className="absolute inset-0 grid place-items-center">
-                <img src="/img/auth/logo.png" alt="" className="w-[100px] sm:w-[160px] md:w-[220px]" />
+              <div className="absolute inset-x-0 bottom-2 top-6 flex flex-col items-center justify-between text-center sm:bottom-[40px] sm:top-[30px]">
+                <span className="h-6 sm:h-8" aria-hidden />
+                <img src="/img/auth/logo.png" alt="" className="w-[100px] object-contain sm:w-[160px] md:w-[220px]" />
+                {artFooter ? <div className="px-5">{artFooter}</div> : <span className="h-6 sm:h-8" aria-hidden />}
               </div>
             </div>
           )}

@@ -10,9 +10,12 @@ prisma/dev.db-journal
 next-env.d.ts
 tsconfig.tsbuildinfo
 .data/
+.certs/
 
 .next-dev
 
 .dev-server.lock
 
 .next-cache-backup/
+
+certificates

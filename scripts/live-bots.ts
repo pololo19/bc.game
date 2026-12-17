@@ -11,7 +11,7 @@
  *   3. npm run bots:live
  *
  * Env:
- *   BASE_URL          default http://localhost:3000
+ *   BASE_URL          default https://localhost:3000
  *   ACTIVE_BOTS       concurrent chat/instant actors (default 32)
  *   BOT_POOL          username index pool size (default 4200)
  *   CRASH_BOTS        seats per crash round (default 56)
@@ -28,7 +28,7 @@ import {
   sleep,
 } from './lib/bot-persona'
 
-const BASE_URL = (process.env.BASE_URL ?? 'http://localhost:3000').replace(/\/$/, '')
+const BASE_URL = (process.env.BASE_URL ?? 'https://localhost:3000').replace(/\/$/, '')
 const ACTIVE_BOTS = Math.max(8, Number.parseInt(process.env.ACTIVE_BOTS ?? '32', 10) || 32)
 const BOT_POOL = Math.max(
   ACTIVE_BOTS,

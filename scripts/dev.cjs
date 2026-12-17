@@ -22,10 +22,15 @@ process.on('exit', unlock);
 const args = process.argv.slice(2);
 const portFlag = args.findIndex(arg => arg === '--port' || arg === '-p');
 const port = Number(portFlag >= 0 ? args[portFlag + 1] : process.env.PORT || 3000);
+const httpsOn = process.env.HTTPS !== '0' && !args.includes('--no-https');
+const protocol = httpsOn ? 'https' : 'http';
 const probe = net.createServer();
 probe.once('error', () => { console.error(`Port ${port} is already in use. Stop the existing server before running npm run dev.`); process.exitCode = 1; });
 probe.listen(port, () => probe.close(() => {
-  const child = spawn(process.execPath, [require.resolve('next/dist/bin/next'), 'dev', '--port', String(port), ...args], { cwd: root, stdio: 'inherit' });
+  const nextArgs = ['dev', '--port', String(port)];
+  if (httpsOn) nextArgs.push('--experimental-https');
+  const passthrough = args.filter(arg => arg !== '--no-https' && arg !== '--experimental-https');
+  const child = spawn(process.execPath, [require.resolve('next/dist/bin/next'), ...nextArgs, ...passthrough], { cwd: root, stdio: 'inherit' });
   let bots = null;
   let stopped = false;
 
@@ -50,7 +55,11 @@ probe.listen(port, () => probe.close(() => {
           {
             cwd: root,
             stdio: 'inherit',
-            env: { ...process.env, BASE_URL: `http://localhost:${port}` },
+            env: {
+              ...process.env,
+              BASE_URL: process.env.BASE_URL || `${protocol}://localhost:${port}`,
+              ...(httpsOn ? { NODE_TLS_REJECT_UNAUTHORIZED: '0' } : {}),
+            },
           },
         );
         bots.on('error', error => console.error('[bots]', error.message));

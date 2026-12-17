@@ -8,7 +8,7 @@ import { useSession } from '@/store/session'
 import { toast } from '@/store/toast'
 
 const SOCIALS = [
-  { src: '/img/google.svg', label: 'Google', kind: 'soon' as const },
+  { src: '/img/google.svg', label: 'Google', kind: 'google' as const },
   {
     src: '/img/icon/WalletConnect.png',
     label: 'WalletConnect',
@@ -30,6 +30,25 @@ export function AuthModal() {
   const [busy, setBusy] = useState(false)
 
   const isRegister = authMode === 'register'
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const authError = params.get('authError')
+    const welcome = params.get('authWelcome')
+    if (!authError && welcome !== '1') return
+    if (authError) {
+      setError(authError)
+      openAuth('login')
+    }
+    if (welcome === '1') {
+      toast.success('$1,000 signup bonus credited')
+      void refresh()
+    }
+    params.delete('authError')
+    params.delete('authWelcome')
+    const next = `${window.location.pathname}${params.size ? `?${params}` : ''}${window.location.hash}`
+    window.history.replaceState({}, '', next)
+  }, [openAuth, refresh])
 
   useEffect(() => {
     if (!authOpen) return
@@ -93,6 +112,14 @@ export function AuthModal() {
     } finally {
       setBusy(false)
     }
+  }
+
+  function continueWithGoogle() {
+    setError(null)
+    const query = new URLSearchParams({ mode: isRegister ? 'register' : 'login' })
+    const ref = (referralCode || readReferralCode() || '').trim()
+    if (ref) query.set('referral', ref)
+    window.location.assign(`/api/auth/google?${query}`)
   }
 
   return (
@@ -286,13 +313,14 @@ export function AuthModal() {
                     key={item.label}
                     type="button"
                     aria-label={item.label}
-                    title={item.kind === 'wallet' ? `${isRegister ? 'Sign up' : 'Sign in'} with ${item.label}` : `${item.label} sign-in isn't available`}
+                    title={`${isRegister ? 'Sign up' : 'Sign in'} with ${item.label}`}
+                    disabled={busy}
                     onClick={() => {
                       if (item.kind === 'wallet') {
                         openDeposit(authMode)
                         return
                       }
-                      setError(`${item.label} sign-in isn't available`)
+                      void continueWithGoogle()
                     }}
                     className="rounded-[20px] p-0.5 hover:bg-gray-700"
                   >

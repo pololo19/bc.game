@@ -158,6 +158,65 @@ export async function createUser(input: {
   )
 }
 
+function usernameFromGoogle(email: string, name?: string | null): string {
+  const raw = (name?.split(/\s+/)[0] || email.split('@')[0] || 'player')
+    .replace(/[^a-zA-Z0-9_]/g, '')
+    .slice(0, 16)
+  const base = raw.length >= 3 ? raw : `user${raw}`
+  return base.slice(0, 20)
+}
+
+/**
+ * Sign in (or create) from a Google profile whose email Google has verified.
+ * Existing emails reuse the account so password users can also use Google.
+ */
+export async function loginWithGoogle(profile: {
+  email: string
+  emailVerified?: boolean
+  name?: string | null
+  picture?: string | null
+  referralCode?: string | null
+}): Promise<AuthedUser & { created: boolean; referralBonus?: { currency: string; amount: string } | null }> {
+  if (!profile.emailVerified) throw new AuthError('Google did not verify this email')
+  const email = profile.email.toLowerCase()
+
+  const existing = await prisma.user.findUnique({
+    where: { email },
+    select: { id: true, username: true, email: true, avatar: true, role: true, wagered: true, createdAt: true },
+  })
+  if (existing) {
+    if (!existing.avatar && profile.picture) {
+      await prisma.user.update({ where: { id: existing.id }, data: { avatar: profile.picture } })
+      return { ...existing, avatar: profile.picture, created: false, referralBonus: null }
+    }
+    return { ...existing, created: false, referralBonus: null }
+  }
+
+  let username = usernameFromGoogle(email, profile.name)
+  for (let i = 0; i < 8; i++) {
+    const taken = await prisma.user.findUnique({ where: { username }, select: { id: true } })
+    if (!taken) break
+    const suffix = String(Math.floor(1000 + Math.random() * 9000))
+    username = `${usernameFromGoogle(email, profile.name).slice(0, 16)}${suffix}`.slice(0, 20)
+  }
+
+  const created = await createUser({
+    username,
+    email,
+    password: randomBytes(32).toString('hex'),
+    referralCode: profile.referralCode,
+  })
+  if (profile.picture) {
+    await prisma.user.update({ where: { id: created.id }, data: { avatar: profile.picture } })
+  }
+  return {
+    ...created,
+    avatar: profile.picture ?? created.avatar,
+    created: true,
+    referralBonus: created.referralBonus ?? null,
+  }
+}
+
 export async function authenticate(identifier: string, password: string) {
   const user = await prisma.user.findFirst({
     where: {

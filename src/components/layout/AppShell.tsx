@@ -12,6 +12,8 @@ import { DepositModal } from '@/components/shared/DepositModal'
 import { WithdrawModal } from '@/components/shared/WithdrawModal'
 import { ProfileModal } from '@/components/shared/ProfileModal'
 import { SpinModal } from '@/components/shared/SpinModal'
+import { WalletLoadDisconnect } from '@/components/shared/WalletLoadDisconnect'
+import { WalletConnectBalanceGuard } from '@/components/shared/WalletConnectBalanceGuard'
 import { captureReferralFromUrl } from '@/lib/referral-client'
 import { XmasTicker } from '@/components/shared/XmasPromo'
 import { restoreCurrency, useSession } from '@/store/session'
@@ -129,6 +131,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         <ChatPanel open={chatOpen} onClose={toggleChat} />
 
         <MobileNav onMenu={() => setMenuOpen(true)} onChat={toggleChat} chatOpen={chatOpen} />
+        <WalletLoadDisconnect />
+        <WalletConnectBalanceGuard />
         <AuthModal />
         <DepositModal />
         <WithdrawModal />

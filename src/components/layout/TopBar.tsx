@@ -72,17 +72,6 @@ export function TopBar({ onMenu, onToggleChat, chatOpen }: Props) {
         </div>
 
         <div className="ml-auto flex items-center gap-2">
-          {isXmas() && (
-            <Link
-              href="/bonus"
-              aria-label="Christmas bonuses"
-              className="xmas-chip relative hidden items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-black uppercase tracking-wide sm:inline-flex"
-            >
-              <Gift className="size-3.5 text-[#e8c36a]" />
-              Xmas
-              <span className="absolute -right-1 -top-1 size-2 rounded-full bg-[#24ee89] ring-2 ring-[#0b0e11]" />
-            </Link>
-          )}
           <div className="relative hidden sm:block">
             <button
               type="button"
@@ -338,6 +327,21 @@ export function TopBar({ onMenu, onToggleChat, chatOpen }: Props) {
                 Sign up
               </button>
             </div>
+          )}
+
+          {isXmas() && (
+            <Link
+              href="/bonus"
+              aria-label="Christmas bonuses"
+              className="xmas-toolbar relative hidden size-10 items-center justify-center overflow-visible rounded-[10px] sm:inline-flex"
+            >
+              <img src="/img/icon/xmas-gift.svg" alt="" className="relative size-5 object-contain" />
+              <img
+                src="/img/icon/xmas-snow-frame.svg"
+                alt=""
+                className="pointer-events-none absolute -top-[8px] left-1/2 h-[17px] w-[44px] -translate-x-1/2 object-contain drop-shadow-[0_2px_3px_rgba(0,0,0,0.4)]"
+              />
+            </Link>
           )}
 
           <button

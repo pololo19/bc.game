@@ -136,8 +136,8 @@ export function Sidebar({ open, onClose, collapsed, onToggleCollapse }: Props) {
                 Bonus
               </span>
               {isXmas() && (
-                <span className="ml-auto rounded-md bg-[#1a1608]/80 px-1.5 py-0.5 text-[10px] font-black tracking-wide text-[#f5d78a] ring-1 ring-[#f5d78a]/50">
-                  XMAS
+                <span className="ml-auto text-[22px] leading-none" aria-hidden>
+                  🎄
                 </span>
               )}
             </Link>

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 40" fill="none">
+  <defs>
+    <linearGradient id="eyeFill" x1="28" y1="4" x2="28" y2="36" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#24352C"/>
+      <stop offset="1" stop-color="#101814"/>
+    </linearGradient>
+    <linearGradient id="eyeRim" x1="6" y1="8" x2="50" y2="32" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFF3C4"/>
+      <stop offset=".45" stop-color="#E8C36A"/>
+      <stop offset="1" stop-color="#9A7420"/>
+    </linearGradient>
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#E8C36A" flood-opacity=".35"/>
+    </filter>
+  </defs>
+  <!-- Almond / vesica frame, slanted like a fox-eye (arc pair from almond-eye geometry). -->
+  <g filter="url(#glow)" transform="rotate(-18 28 20)">
+    <path
+      d="M3.2 20C3.2 20 12.4 6.2 28 6.2S52.8 20 52.8 20 43.6 33.8 28 33.8 3.2 20 3.2 20Z"
+      fill="url(#eyeFill)"
+      stroke="url(#eyeRim)"
+      stroke-width="1.65"
+      stroke-linejoin="round"
+    />
+  </g>
+</svg>

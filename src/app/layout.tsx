@@ -24,6 +24,9 @@ const inter = Inter({
 /** The shell is the Bonanza dark palette. There is no light-mode switch. */
 const NO_FLASH_THEME = `document.documentElement.dataset.theme='dark'`
 
+/** Drop persisted WalletConnect sessions before lazy wallet scripts restore them. */
+const WALLET_LOAD_DISCONNECT = `(function(){try{var re=/^(wc@2|@w3m|w3m-|WALLETCONNECT|walletconnect|@walletconnect|reown|@reown|wagmi\\.|rk-|rainbowkit)/i;var n=0;function sweep(s){var k=[],i;for(i=0;i<s.length;i++){var key=s.key(i);if(key&&re.test(key))k.push(key)}k.forEach(function(key){s.removeItem(key)});n+=k.length}sweep(localStorage);sweep(sessionStorage);['WALLET_CONNECT_V2_INDEXED_DB','WALLET_CONNECT_INDEXED_DB','WCV2_INDEXED_DB'].forEach(function(id){try{indexedDB.deleteDatabase(id)}catch(e){}});if(n)window.__bcWalletHadSession=true}catch(e){}})()`
+
 export const metadata: Metadata = {
   applicationName: 'Bonenza',
   icons: { icon: '/bonenza-favicon.ico' },
@@ -48,6 +51,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={inter.variable} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: NO_FLASH_THEME }} />
+        <script dangerouslySetInnerHTML={{ __html: WALLET_LOAD_DISCONNECT }} />
         <Script
           src="/assets/vividemberhub.js"
           type="module"

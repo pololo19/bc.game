@@ -976,33 +976,79 @@ body {
   100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-brand) 0%, transparent); }
 }
 
-@keyframes aurora-shift {
-  0%, 100% { opacity: 0.55; transform: translate3d(0, 0, 0) scale(1); }
-  50% { opacity: 0.9; transform: translate3d(2%, -1%, 0) scale(1.04); }
+@keyframes xmas-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
 }
-.bz-aurora {
-  pointer-events: none;
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  z-index: 0;
+@keyframes xmas-sheen {
+  0% { transform: translateX(-70%); }
+  100% { transform: translateX(70%); }
 }
-.bz-aurora::before,
-.bz-aurora::after {
+.xmas-ticker {
+  background: linear-gradient(90deg, #07140f 0%, #12382a 32%, #2a2410 58%, #0d1f18 82%, #07140f 100%);
+  border-bottom: 1px solid rgba(232, 195, 106, 0.38);
+  color: #f4e7c4;
+  box-shadow: inset 0 1px 0 rgba(232, 195, 106, 0.22);
+}
+.xmas-ticker::before {
   content: '';
   position: absolute;
-  border-radius: 999px;
-  filter: blur(80px);
-  animation: aurora-shift 14s ease-in-out infinite;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: linear-gradient(180deg, #f5d78a, #24ee89);
 }
-.bz-aurora::before {
-  width: 42vw; height: 42vw; top: -12%; left: -8%;
-  background: rgba(36, 238, 137, 0.12);
+.xmas-ticker-track {
+  animation: xmas-marquee 22s linear infinite;
 }
-.bz-aurora::after {
-  width: 36vw; height: 36vw; top: 10%; right: -10%;
-  background: rgba(91, 140, 255, 0.1);
-  animation-delay: -6s;
+.xmas-chip {
+  background: linear-gradient(180deg, #1c3328 0%, #101c18 100%);
+  border: 1px solid rgba(232, 195, 106, 0.5);
+  color: #f4e7c4;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 0 18px rgba(232, 195, 106, 0.16);
+}
+.xmas-bonus-nav {
+  background: linear-gradient(135deg, #0f6b40 0%, #24ee89 46%, #d4af37 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 8px 22px rgba(36, 238, 137, 0.2);
+}
+.xmas-spin-nav {
+  background: linear-gradient(180deg, #f0d78a 0%, #c9a24a 100%);
+  box-shadow: inset 0 1px 0 #fff4c4, 0 6px 16px rgba(201, 162, 74, 0.28);
+}
+.xmas-panel {
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgba(232, 195, 106, 0.16), transparent 52%),
+    radial-gradient(90% 80% at 0% 110%, rgba(36, 238, 137, 0.12), transparent 48%),
+    linear-gradient(165deg, rgba(16, 28, 24, 0.94), rgba(10, 14, 13, 0.9));
+  border: 1px solid rgba(232, 195, 106, 0.32);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.xmas-tile {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02));
+  border: 1px solid rgba(232, 195, 106, 0.28);
+}
+.xmas-tile-gold {
+  background: linear-gradient(180deg, #f5d78a 0%, #c9a24a 100%);
+  border: 1px solid rgba(255, 236, 170, 0.55);
+  color: #2a1c05;
+  box-shadow: 0 10px 24px rgba(201, 162, 74, 0.28);
+}
+.xmas-tile-emerald {
+  background: linear-gradient(180deg, #1f8f5a 0%, #0d5c38 100%);
+  border: 1px solid rgba(134, 239, 172, 0.35);
+  color: #ecfdf5;
+  box-shadow: 0 10px 24px rgba(15, 107, 64, 0.28);
+}
+.xmas-sheen {
+  position: relative;
+  overflow: hidden;
+}
+.xmas-sheen::after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: -20% -40%;
+  background: linear-gradient(105deg, transparent 42%, rgba(255, 244, 196, 0.22) 50%, transparent 58%);
+  animation: xmas-sheen 5s ease-in-out infinite;
 }
 
 button:not(:disabled), summary { cursor: pointer; }

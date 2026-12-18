@@ -24,7 +24,15 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { useSession } from '@/store/session'
+import { toast } from '@/store/toast'
 import { cn } from '@/lib/utils'
+import {
+  XMAS_CODE,
+  XMAS_GIFT_USDT,
+  dailySpinLimit,
+  depositBonusPct,
+  isXmas,
+} from '@/lib/xmas'
 
 const VIP_BONUSES = [
   { label: 'Lossback', icon: RefreshCw },
@@ -62,22 +70,50 @@ const VIP_PERKS = [
 ] as const
 
 export default function BonusPage() {
-  const { user, openAuth, openDeposit, openSpin } = useSession()
+  const { user, openAuth, openDeposit, openSpin, refresh, setBalance } = useSession()
   const [code, setCode] = useState('')
   const [codeNote, setCodeNote] = useState<string | null>(null)
+  const [codeOk, setCodeOk] = useState(false)
+  const [redeeming, setRedeeming] = useState(false)
+  const xmas = isXmas()
+  const depositPct = depositBonusPct()
+  const spins = dailySpinLimit()
 
   const progressPct = user ? Math.round(user.vip.progress * 100) : 0
   const tierName = user?.vip.tier.name ?? 'Bronze I'
   const nextTierName = user?.vip.next?.name ?? 'Max Tier'
 
-  function handleRedeem(event: React.FormEvent) {
+  async function handleRedeem(event: React.FormEvent) {
     event.preventDefault()
     if (!user) {
       openAuth('login')
       return
     }
-    if (!code.trim()) return
-    setCodeNote('Promo code not found or already redeemed.')
+    if (!code.trim() || redeeming) return
+    setCodeNote(null)
+    setCodeOk(false)
+    setRedeeming(true)
+    try {
+      const res = await fetch('/api/bonus/redeem', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ code }),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        setCodeNote(data.error ?? 'Promo code not found or already redeemed.')
+        return
+      }
+      setCodeOk(true)
+      setCodeNote(data.message ?? 'Bonus credited.')
+      if (typeof data.balance === 'string' && data.currency) setBalance(data.currency, data.balance)
+      toast.success(data.message ?? 'Bonus credited')
+      await refresh()
+    } catch {
+      setCodeNote('Could not redeem that code. Try again.')
+    } finally {
+      setRedeeming(false)
+    }
   }
 
   return (
@@ -89,6 +125,29 @@ export default function BonusPage() {
             <Gift className="size-5 text-[#0dfde4]" aria-hidden />
             <h1 className="text-sm font-extrabold uppercase tracking-wider text-white">Rewards</h1>
           </header>
+
+          {xmas && (
+            <div className="xmas-panel mb-4 overflow-hidden rounded-2xl p-4 sm:p-5">
+              <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-[#e8c36a]">Christmas Carnival · 18 Dec – 5 Jan</p>
+              <p className="mt-1 text-lg font-black tracking-tight text-white sm:text-2xl">
+                Extra bonus, free spins &amp; a cash gift
+              </p>
+              <ul className="mt-3 grid gap-2 text-sm text-white/90 sm:grid-cols-3">
+                <li className="rounded-xl bg-black/25 px-3 py-2">
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-[#e8c36a]">Deposit</span>
+                  +{depositPct}% rewards
+                </li>
+                <li className="rounded-xl bg-black/25 px-3 py-2">
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-[#e8c36a]">Free spins</span>
+                  {spins} lucky spins / day
+                </li>
+                <li className="rounded-xl bg-black/25 px-3 py-2">
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-[#e8c36a]">Gift code</span>
+                  {XMAS_CODE} → ${XMAS_GIFT_USDT}
+                </li>
+              </ul>
+            </div>
+          )}
 
           {/* Top 2 summary cards */}
           <div className="grid gap-4 sm:grid-cols-2">
@@ -232,7 +291,11 @@ export default function BonusPage() {
                       <p className="text-sm font-bold text-white">Daily Lucky Spin</p>
                       <Sparkles className="size-3.5 text-[#fcd34d]" aria-hidden />
                     </div>
-                    <p className="text-xs text-[#98A7B5]">Free spin every UTC day · up to 100 USDT.</p>
+                    <p className="text-xs text-[#98A7B5]">
+                      {xmas
+                        ? `${spins} free spins each UTC day during Xmas · up to 100 USDT.`
+                        : 'Free spin every UTC day · up to 100 USDT.'}
+                    </p>
                   </div>
                 </div>
                 <span className="shrink-0 text-xs font-bold text-[#0dfde4]">Spin</span>
@@ -274,7 +337,7 @@ export default function BonusPage() {
                 setCode(e.target.value)
                 setCodeNote(null)
               }}
-              placeholder="Enter bonus code here..."
+              placeholder={xmas ? `Try ${XMAS_CODE}` : 'Enter bonus code here...'}
               aria-label="Bonus code"
               className="h-11 flex-1 rounded-xl border border-white/10 bg-[#071426] px-4 text-sm text-white outline-none placeholder:text-[#64748b] focus:border-[#00bae6]"
             />
@@ -286,10 +349,12 @@ export default function BonusPage() {
               )}
             >
               <Ticket className="size-4 text-[#0dfde4]" aria-hidden />
-              Redeem
+              {redeeming ? 'Redeeming…' : 'Redeem'}
             </Button>
           </form>
-          {codeNote && <p className="mt-2 text-xs text-[#98A7B5]">{codeNote}</p>}
+          {codeNote && (
+            <p className={cn('mt-2 text-xs', codeOk ? 'text-[#0dfde4]' : 'text-[#98A7B5]')}>{codeNote}</p>
+          )}
         </section>
 
         {/* ======================== RIGHT: VIP ======================== */}

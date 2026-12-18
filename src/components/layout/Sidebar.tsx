@@ -18,6 +18,7 @@ import { Tooltip } from '@/components/ui/Tooltip'
 import { GAMES } from '@/lib/games'
 import { useSession } from '@/store/session'
 import { cn } from '@/lib/utils'
+import { isXmas } from '@/lib/xmas'
 
 interface Props {
   open: boolean
@@ -123,10 +124,22 @@ export function Sidebar({ open, onClose, collapsed, onToggleCollapse }: Props) {
             <Link
               href="/bonus"
               onClick={onClose}
-              className="relative mt-3 flex h-[50px] w-full items-center rounded-[5px] bg-gradient-to-t from-[#14c46a] to-[#24ee89] px-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.28)] hover:opacity-90"
+              className={cn(
+                'relative mt-3 flex h-[50px] w-full items-center rounded-[5px] px-3 hover:opacity-90',
+                isXmas()
+                  ? 'xmas-bonus-nav xmas-sheen'
+                  : 'bg-gradient-to-t from-[#14c46a] to-[#24ee89] shadow-[inset_0_1px_0_rgba(255,255,255,0.28)]',
+              )}
             >
               <img src="/img/sidebar/bonus.png" alt="" className="absolute -top-3 left-4 h-[66px] w-[67px] object-contain" />
-              <span className="ml-[92px] text-base font-bold text-[#06110a]">Bonus</span>
+              <span className="ml-[92px] text-base font-bold text-[#06110a]">
+                Bonus
+              </span>
+              {isXmas() && (
+                <span className="ml-auto rounded-md bg-[#1a1608]/80 px-1.5 py-0.5 text-[10px] font-black tracking-wide text-[#f5d78a] ring-1 ring-[#f5d78a]/50">
+                  XMAS
+                </span>
+              )}
             </Link>
 
             <div className="flex gap-1">
@@ -141,10 +154,17 @@ export function Sidebar({ open, onClose, collapsed, onToggleCollapse }: Props) {
               <button
                 type="button"
                 onClick={launchSpin}
-                className="relative flex h-10 flex-1 items-center rounded-[5px] bg-gradient-to-t from-[#5D00E1] to-[#8b5cf6] px-2 shadow-[inset_0_1px_2px_0_#7C83FF] hover:opacity-90"
+                className={cn(
+                  'relative flex h-10 flex-1 items-center rounded-[5px] px-2 hover:opacity-90',
+                  isXmas()
+                    ? 'xmas-spin-nav'
+                    : 'bg-gradient-to-t from-[#5D00E1] to-[#8b5cf6] shadow-[inset_0_1px_2px_0_#7C83FF]',
+                )}
               >
                 <img src="/img/sidebar/spin.png" alt="" className="absolute left-2 top-1 h-[34px] w-[34px] object-contain" />
-                <span className="ml-auto pr-1 text-[13px] font-semibold text-white">Spin</span>
+                <span className={cn('ml-auto pr-1 text-[13px] font-semibold', isXmas() ? 'text-[#3b1d04]' : 'text-white')}>
+                  {isXmas() ? 'x3 Spin' : 'Spin'}
+                </span>
               </button>
             </div>
 
@@ -224,7 +244,10 @@ export function Sidebar({ open, onClose, collapsed, onToggleCollapse }: Props) {
 
           <div className={cn('hidden flex-col items-center gap-1', collapsed && 'lg:flex')}>
             <RailLink href="/bonus" label="Bonus" onClick={onClose} rail={rail}>
-              <img src="/img/sidebar/bonus.png" alt="" className="size-7 object-contain" />
+              <span className="relative">
+                <img src="/img/sidebar/bonus.png" alt="" className="size-7 object-contain" />
+                {isXmas() && <span className="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-[#fcd34d]" />}
+              </span>
             </RailLink>
             <RailLink href="/leaderboard" label="Quest" onClick={onClose} rail={rail}>
               <img src="/img/sidebar/quest.png" alt="" className="size-7 object-contain" />

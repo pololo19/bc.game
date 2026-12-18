@@ -2,9 +2,10 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Compass, Menu, MessageSquare, Wallet } from 'lucide-react'
+import { Compass, Gift, Menu, MessageSquare, Wallet } from 'lucide-react'
 import { CasinoIcon } from '@/components/art/GameIcon'
 import { cn } from '@/lib/utils'
+import { isXmas } from '@/lib/xmas'
 
 export function MobileNav({
   onMenu,
@@ -45,10 +46,20 @@ export function MobileNav({
         <CasinoIcon className="size-5" />
         Casino
       </Link>
-      <Link href="/wallet" className={cn(item, pathname.startsWith('/wallet') ? active : idle)}>
-        <Wallet className="size-5" />
-        Wallet
-      </Link>
+      {isXmas() ? (
+        <Link href="/bonus" className={cn(item, pathname.startsWith('/bonus') ? 'text-[#e8c36a]' : 'text-[#d4af37]')}>
+          <span className="relative">
+            <Gift className="size-5" />
+            <span className="absolute -right-1 -top-1 size-2 rounded-full bg-[#ef4444]" />
+          </span>
+          Xmas
+        </Link>
+      ) : (
+        <Link href="/wallet" className={cn(item, pathname.startsWith('/wallet') ? active : idle)}>
+          <Wallet className="size-5" />
+          Wallet
+        </Link>
+      )}
       <button type="button" onClick={onChat} aria-pressed={chatOpen} className={cn(item, chatOpen ? active : idle)}>
         <MessageSquare className="size-5" />
         Chat

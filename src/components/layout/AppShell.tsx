@@ -13,6 +13,7 @@ import { WithdrawModal } from '@/components/shared/WithdrawModal'
 import { ProfileModal } from '@/components/shared/ProfileModal'
 import { SpinModal } from '@/components/shared/SpinModal'
 import { captureReferralFromUrl } from '@/lib/referral-client'
+import { XmasTicker } from '@/components/shared/XmasPromo'
 import { restoreCurrency, useSession } from '@/store/session'
 
 const STARTUP_TIMEOUT_MS = 4_000
@@ -118,6 +119,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             onToggleChat={toggleChat}
             chatOpen={chatOpen}
           />
+          <XmasTicker />
           <main id="main-content" className="min-w-0 flex-1 pb-20 lg:pb-0">
             {children}
             {showFooter && <Footer />}

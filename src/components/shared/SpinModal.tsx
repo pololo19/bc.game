@@ -18,6 +18,9 @@ interface Prize {
 
 interface SpinStatus {
   available: boolean
+  remaining?: number
+  limit?: number
+  xmas?: boolean
   nextAt: string
   prizes: Prize[]
   currency: string
@@ -138,7 +141,10 @@ export function SpinModal() {
           prev
             ? {
                 ...prev,
-                available: false,
+                available: (data.remaining ?? 0) > 0,
+                remaining: data.remaining ?? 0,
+                limit: data.limit ?? prev.limit,
+                xmas: data.xmas ?? prev.xmas,
                 nextAt: data.nextAt,
                 today: {
                   prizeIndex: data.prizeIndex,
@@ -210,11 +216,13 @@ export function SpinModal() {
         <header className="relative flex shrink-0 flex-col items-center px-5 pb-2 pt-5">
           <span className="mb-1.5 inline-flex items-center gap-1 rounded-full border border-[#fbbf24]/30 bg-[#fbbf24]/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-widest text-[#fcd34d]">
             <Sparkles className="size-3" />
-            Daily Bonus
+            {status?.xmas ? 'Christmas Bonus' : 'Daily Bonus'}
           </span>
           <h2 className="text-xl font-extrabold tracking-tight text-white">Daily Lucky Spin</h2>
           <p className="mt-0.5 text-center text-xs text-[#94a3b8]">
-            One free spin each UTC day · wins credit directly to USDT
+            {status?.xmas
+              ? `${status.limit ?? 3} free spins each UTC day · ${status.remaining ?? 0} left today`
+              : 'One free spin each UTC day · wins credit directly to USDT'}
           </p>
           <button
             type="button"

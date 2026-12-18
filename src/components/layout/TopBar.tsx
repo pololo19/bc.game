@@ -25,6 +25,7 @@ import { CURRENCIES } from '@/lib/currencies'
 import { GAMES } from '@/lib/games'
 import { displayedBalance, displayedBalanceUsd, useSession } from '@/store/session'
 import { cn } from '@/lib/utils'
+import { isXmas } from '@/lib/xmas'
 interface Props {
   onMenu: () => void
   onToggleChat: () => void
@@ -71,6 +72,17 @@ export function TopBar({ onMenu, onToggleChat, chatOpen }: Props) {
         </div>
 
         <div className="ml-auto flex items-center gap-2">
+          {isXmas() && (
+            <Link
+              href="/bonus"
+              aria-label="Christmas bonuses"
+              className="xmas-chip relative hidden items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-black uppercase tracking-wide sm:inline-flex"
+            >
+              <Gift className="size-3.5 text-[#e8c36a]" />
+              Xmas
+              <span className="absolute -right-1 -top-1 size-2 rounded-full bg-[#24ee89] ring-2 ring-[#0b0e11]" />
+            </Link>
+          )}
           <div className="relative hidden sm:block">
             <button
               type="button"

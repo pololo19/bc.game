@@ -2,13 +2,15 @@
 
 import { useRef, useState } from 'react'
 import Link from 'next/link'
-import { ArrowRight, Play } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import { GAMES } from '@/lib/games'
 import type { GameSlug } from '@/components/art/GameArt'
 import { useSession } from '@/store/session'
 import { toast } from '@/store/toast'
 import { LiveBets } from '@/components/shared/LiveBets'
 import { BonanzaGameCard } from './BonanzaGameCard'
+import { XmasHomeStrip } from '@/components/shared/XmasPromo'
+import { HeroSlider } from './HeroSlider'
 
 export function BonanzaHome() {
   const user = useSession((s) => s.user)
@@ -27,79 +29,8 @@ export function BonanzaHome() {
 
   return (
     <div className="relative mx-auto w-full max-w-[1430px] px-3 pb-6 sm:px-10">
-      <div className="bz-aurora" aria-hidden />
-
-      <section className="relative mt-4 overflow-hidden rounded-2xl border border-white/10 min-h-[190px] sm:min-h-[320px] lg:min-h-[384px]">
-        <img
-          src="/img/homepage-bg-15.png"
-          alt=""
-          className="absolute inset-0 h-full w-full object-cover object-center sm:object-right"
-        />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#0b0e11]/95 via-[#0b0e11]/72 to-transparent" />
-        <div className="absolute -left-16 top-1/2 size-56 -translate-y-1/2 rounded-full bg-brand/20 blur-3xl" aria-hidden />
-        <div className="relative z-[1] flex min-h-[190px] flex-col justify-center px-4 py-6 sm:min-h-[320px] sm:px-8 lg:min-h-[384px]">
-          {user ? (
-            <div className="max-w-xl animate-rise">
-              <p className="inline-flex items-center gap-2 rounded-full border border-brand/25 bg-brand/10 px-3 py-1 text-xs font-semibold text-brand">
-                <span className="live-dot" />
-                Welcome back, {user.username}
-              </p>
-              <p className="mt-3 text-base font-bold tracking-wide text-white/90 sm:text-2xl">FIRST DEPOSIT BONUS</p>
-              <p className="bz-text text-3xl font-extrabold tracking-tight sm:text-5xl lg:text-6xl">+180% REWARDS</p>
-              <div className="mt-4 max-w-xs">
-                <div className="mb-1.5 flex justify-between text-xs text-muted">
-                  <span>{user.vip.tier.name}</span>
-                  <span className="tabular text-brand">{Math.round(user.vip.progress * 100)}%</span>
-                </div>
-                <div className="h-2 overflow-hidden rounded-full bg-white/10">
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-brand-dim to-brand shadow-[0_0_12px_rgba(36,238,137,0.45)]"
-                    style={{ width: `${Math.round(user.vip.progress * 100)}%` }}
-                  />
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => openDeposit()}
-                className="bz-play mt-5 inline-flex items-center gap-2 rounded-xl px-6 py-3 text-sm hover:opacity-95"
-              >
-                <Play className="size-4 fill-current" aria-hidden />
-                Deposit & Play
-              </button>
-            </div>
-          ) : (
-            <div className="max-w-xl animate-rise">
-              <p className="text-sm font-bold sm:text-xl">
-                <span className="text-white">SIGN UP &amp; </span>
-                <span className="text-brand">GET REWARD</span>
-              </p>
-              <p className="mt-1 text-3xl font-semibold tracking-tight sm:text-5xl lg:text-6xl">
-                <span className="font-bold text-white">UP TO </span>
-                <span className="bz-text font-extrabold">$20,000.00</span>
-              </p>
-              <p className="mt-3 max-w-md text-sm text-white/65 sm:text-base">
-                Instant crypto. Provably fair originals. Slots coming in hot.
-              </p>
-              <div className="mt-5 flex flex-wrap items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => openAuth('register')}
-                  className="bz-signup rounded-xl px-5 py-2.5 text-xs sm:px-6 sm:py-3.5 sm:text-base"
-                >
-                  Sign up now
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openAuth('login')}
-                  className="rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-xs font-semibold text-white backdrop-blur-sm hover:bg-white/10 sm:px-5 sm:py-3.5 sm:text-base"
-                >
-                  Sign in
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-      </section>
+      <XmasHomeStrip />
+      <HeroSlider />
 
       <div className="relative z-[1] mt-8 flex flex-col gap-8 sm:mt-10 sm:gap-12">
         <GameRow title="Bonenza Originals" href="/casino" games={rated} />

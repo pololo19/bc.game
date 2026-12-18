@@ -3,22 +3,32 @@ import { prisma } from '@/lib/db'
 import { credit } from '@/lib/wallet'
 import { fromMinor } from '@/lib/currencies'
 import {
+  dailySpinLimit,
   formatSpinPrize,
   nextUtcMidnight,
   pickSpinPrize,
   publicPrizeList,
   SPIN_CURRENCY,
   spinPrizeMinor,
+  spinSlotKey,
+  spinsUsedTodayFilter,
   utcDayKey,
 } from '@/lib/daily-spin'
+import { isXmas } from '@/lib/xmas'
 import { json, fail } from '@/lib/api'
 
 export async function GET() {
   try {
     const user = await requireUser()
     const dayKey = utcDayKey()
-    const today = await prisma.dailySpin.findUnique({
-      where: { userId_dayKey: { userId: user.id, dayKey } },
+    const limit = dailySpinLimit()
+    const usedToday = await prisma.dailySpin.count({
+      where: { userId: user.id, ...spinsUsedTodayFilter(dayKey) },
+    })
+    const remaining = Math.max(0, limit - usedToday)
+    const latest = await prisma.dailySpin.findFirst({
+      where: { userId: user.id, ...spinsUsedTodayFilter(dayKey) },
+      orderBy: { createdAt: 'desc' },
     })
 
     const recent = await prisma.dailySpin.findMany({
@@ -28,17 +38,20 @@ export async function GET() {
     })
 
     return json({
-      available: !today,
+      available: remaining > 0,
+      remaining,
+      limit,
+      xmas: isXmas(),
       dayKey,
       nextAt: nextUtcMidnight().toISOString(),
       prizes: publicPrizeList(),
       currency: SPIN_CURRENCY,
-      today: today
+      today: latest
         ? {
-            prizeIndex: today.prizeIndex,
-            amount: fromMinor(today.amount, today.currency),
-            currency: today.currency,
-            createdAt: today.createdAt.toISOString(),
+            prizeIndex: latest.prizeIndex,
+            amount: fromMinor(latest.amount, latest.currency),
+            currency: latest.currency,
+            createdAt: latest.createdAt.toISOString(),
           }
         : null,
       history: recent.map((row) => ({
@@ -59,20 +72,28 @@ export async function POST() {
   try {
     const user = await requireUser()
     const dayKey = utcDayKey()
-
-    const existing = await prisma.dailySpin.findUnique({
-      where: { userId_dayKey: { userId: user.id, dayKey } },
+    const limit = dailySpinLimit()
+    const usedToday = await prisma.dailySpin.count({
+      where: { userId: user.id, ...spinsUsedTodayFilter(dayKey) },
     })
-    if (existing) {
+    if (usedToday >= limit) {
+      const existing = await prisma.dailySpin.findFirst({
+        where: { userId: user.id, ...spinsUsedTodayFilter(dayKey) },
+        orderBy: { createdAt: 'desc' },
+      })
       return json(
         {
-          error: 'Daily spin already used — come back tomorrow',
+          error: limit > 1 ? 'No Christmas spins left today — come back tomorrow' : 'Daily spin already used — come back tomorrow',
+          remaining: 0,
+          limit,
           nextAt: nextUtcMidnight().toISOString(),
-          today: {
-            prizeIndex: existing.prizeIndex,
-            amount: fromMinor(existing.amount, existing.currency),
-            currency: existing.currency,
-          },
+          today: existing
+            ? {
+                prizeIndex: existing.prizeIndex,
+                amount: fromMinor(existing.amount, existing.currency),
+                currency: existing.currency,
+              }
+            : null,
         },
         { status: 429 },
       )
@@ -80,12 +101,13 @@ export async function POST() {
 
     const prize = pickSpinPrize()
     const amount = spinPrizeMinor(prize.units)
+    const slotKey = spinSlotKey(dayKey, usedToday + 1)
 
     const result = await prisma.$transaction(async (tx) => {
       const claim = await tx.dailySpin.create({
         data: {
           userId: user.id,
-          dayKey,
+          dayKey: slotKey,
           prizeIndex: prize.index,
           currency: SPIN_CURRENCY,
           amount,
@@ -101,6 +123,9 @@ export async function POST() {
       amount: formatSpinPrize(prize.units),
       currency: SPIN_CURRENCY,
       balance: fromMinor(result.balance, SPIN_CURRENCY),
+      remaining: Math.max(0, limit - usedToday - 1),
+      limit,
+      xmas: isXmas(),
       nextAt: nextUtcMidnight().toISOString(),
       dayKey,
     })

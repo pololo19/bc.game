@@ -15,6 +15,7 @@ import { getCurrency } from '@/lib/currencies'
 import { useSession } from '@/store/session'
 import { toast } from '@/store/toast'
 import { cn } from '@/lib/utils'
+import { depositBonusPct, isXmas } from '@/lib/xmas'
 
 const COPY = {
   deposit: { title: 'Deposit', prompt: 'Choose how you want to deposit' },
@@ -67,6 +68,8 @@ export function DepositModal() {
   const isDeposit = depositContext === 'deposit'
   const { title, prompt } = COPY[depositContext]
   const onChain = isDeposit && view === 'address'
+  const bonusPct = depositBonusPct()
+  const xmas = isXmas()
 
   return (
     <WalletModalLayout
@@ -78,9 +81,11 @@ export function DepositModal() {
       artFooter={
         isDeposit ? (
           <div className="hidden sm:block">
-            <p className="text-[11px] font-bold uppercase tracking-[0.28em] text-[#7CE6FF]">First deposit bonus</p>
+            <p className="text-[11px] font-bold uppercase tracking-[0.28em] text-[#7CE6FF]">
+              {xmas ? 'Christmas deposit bonus' : 'First deposit bonus'}
+            </p>
             <p className="mt-1 bg-gradient-to-r from-[#FFF6C2] via-[#FFE08A] to-[#F5C518] bg-clip-text text-[40px] font-black leading-none tracking-tight text-transparent drop-shadow-[0_0_24px_rgba(245,197,24,0.35)]">
-              +180%
+              +{bonusPct}%
             </p>
             <p className="mt-1 text-sm font-semibold uppercase tracking-[0.18em] text-white">Deposit rewards</p>
           </div>
@@ -96,7 +101,8 @@ export function DepositModal() {
               <div className="flex items-center gap-2 rounded-xl border border-[#00BAE6]/25 bg-[#00BAE6]/10 px-3 py-2.5 text-[12px] font-medium text-[#7CE6FF]">
                 <Gift className="size-4 shrink-0 text-[#F5C518]" />
                 <span>
-                  Get <span className="font-bold text-[#FFE08A]">+180%</span> rewards on your deposit
+                  Get <span className="font-bold text-[#FFE08A]">+{bonusPct}%</span> rewards on your deposit
+                  {xmas ? ' · Christmas extra included' : ''}
                 </span>
               </div>
               {WALLET_CONNECT_OPTIONS.map((option) => (
@@ -159,6 +165,7 @@ function OnChainDeposit({ onBack }: { onBack: () => void }) {
   const address = chain ? depositAddress(chain.id, currency) : ''
   const featured = allCurrencies.filter((code) => FEATURED.includes(code as (typeof FEATURED)[number]))
   const extra = allCurrencies.filter((code) => !FEATURED.includes(code as (typeof FEATURED)[number]))
+  const bonusPct = depositBonusPct()
 
   useEffect(() => {
     if (!networks.some((item) => item.id === networkId) && networks[0]) {
@@ -298,7 +305,8 @@ function OnChainDeposit({ onBack }: { onBack: () => void }) {
       <div className="mt-3 flex items-center gap-2 rounded-xl bg-[#3a2a12] px-3 py-2.5 text-[12px] font-medium text-[#ffb347]">
         <Gift className="size-4 shrink-0" />
         <span>
-          Get extra <span className="font-bold text-[#ff9a3d]">180%</span> bonus on min. {minAmount} {currency} deposit
+          Get extra <span className="font-bold text-[#ff9a3d]">{bonusPct}%</span> bonus on min. {minAmount} {currency}{' '}
+          deposit
         </span>
       </div>
 

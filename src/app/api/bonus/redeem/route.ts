@@ -21,17 +21,7 @@ export async function POST(req: Request) {
       promo = await prisma.bonusCode.findUnique({ where: { code: normalized } })
     } catch {
       const rows = await prisma.$queryRaw<
-        Array<{
-          id: string
-          code: string
-          amount: bigint
-          currency: string
-          maxUses: number | null
-          usedCount: number
-          startsAt: Date | null
-          endsAt: Date | null
-          active: boolean
-        }>
+        NonNullable<Awaited<ReturnType<typeof prisma.bonusCode.findUnique>>>[]
       >`SELECT * FROM "BonusCode" WHERE code = ${normalized} LIMIT 1`
       promo = rows[0] ?? null
     }

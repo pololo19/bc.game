@@ -17,13 +17,6 @@ export type WalletDisconnectHandler = (info: WalletDisconnectInfo) => void
 
 type Eip6963Detail = { provider?: Eip1193 }
 
-declare global {
-  interface Window {
-    tronLink?: { request?: (args: { method: string }) => Promise<unknown> }
-    __bcWalletHadSession?: boolean
-  }
-}
-
 const WC_STORAGE_RE =
   /^(wc@2|@w3m|w3m-|WALLETCONNECT|walletconnect|@walletconnect|reown|@reown|wagmi\.|rk-|rainbowkit)/i
 

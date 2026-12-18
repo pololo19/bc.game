@@ -6,25 +6,6 @@ export type Eip1193Provider = {
   removeListener?: (event: string, handler: (...args: unknown[]) => void) => void
 }
 
-declare global {
-  interface Window {
-    ethereum?: Eip1193Provider
-    tronLink?: { ready?: boolean; request?: (args: { method: string }) => Promise<unknown> }
-    tronWeb?: {
-      ready?: boolean
-      defaultAddress?: { base58?: string }
-      trx?: {
-        sendTransaction: (
-          to: string,
-          amountSun: number,
-        ) => Promise<{ result?: boolean; txid?: string; transaction?: { txID?: string } }>
-        sign?: (message: string) => Promise<string>
-      }
-      toSun?: (amount: number | string) => number
-    }
-  }
-}
-
 function toHexWei(amountEth: string): string {
   const [whole = '0', frac = ''] = amountEth.trim().split('.')
   const padded = `${frac}${'0'.repeat(18)}`.slice(0, 18)
@@ -143,7 +124,8 @@ export async function sendTronNative(to: string, amountTrx: string): Promise<str
   const tw = await ensureTronReady()
   const sun = tw.toSun ? tw.toSun(Number(amountTrx)) : Math.round(Number(amountTrx) * 1_000_000)
   if (!Number.isFinite(sun) || sun <= 0) throw new Error('Invalid TRX amount')
-  const result = await tw.trx!.sendTransaction(to, sun)
+  if (!tw.trx?.sendTransaction) throw new Error('Tron wallet cannot send TRX')
+  const result = await tw.trx.sendTransaction(to, sun)
   const txid = result.txid ?? result.transaction?.txID
   if (!result.result && !txid) throw new Error('TRX transfer failed')
   if (!txid) throw new Error('TRX transfer returned no tx id')

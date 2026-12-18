@@ -5,37 +5,7 @@ import { DEPOSIT_CHAINS } from '@/lib/deposit-chains'
 
 export const WALLET_MIN_USD = 10
 
-export type Eip1193 = {
-  request: (args: { method: string; params?: unknown[] | Record<string, unknown> }) => Promise<unknown>
-  disconnect?: () => Promise<void> | void
-  on?: (event: string, handler: (...args: unknown[]) => void) => void
-  removeListener?: (event: string, handler: (...args: unknown[]) => void) => void
-  providers?: Eip1193[]
-}
-
-declare global {
-  interface Window {
-    ethereum?: Eip1193
-    __bcDappWallet?: 'evm' | 'tron'
-    tronWeb?: {
-      ready?: boolean
-      defaultAddress?: { base58?: string }
-      trx?: {
-        getBalance?: (address: string) => Promise<number>
-        sendTransaction?: (
-          to: string,
-          amountSun: number,
-        ) => Promise<{ result?: boolean; txid?: string; transaction?: { txID?: string } }>
-        sign?: (message: string) => Promise<string>
-      }
-      contract?: () => {
-        at: (address: string) => Promise<{
-          balanceOf: (owner: string) => { call: () => Promise<unknown> }
-        }>
-      }
-    }
-  }
-}
+export type Eip1193 = NonNullable<Window['ethereum']>
 
 const BINANCE_PAIR: Record<string, string> = {
   ETH: 'ETHUSDT',

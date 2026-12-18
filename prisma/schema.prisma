@@ -335,6 +335,22 @@ model PredictionBet {
   @@index([userId, createdAt])
 }
 
+model BonusCode {
+  id        String    @id @default(cuid())
+  code      String    @unique
+  amount    BigInt
+  currency  String    @default("USDT")
+  maxUses   Int?
+  usedCount Int       @default(0)
+  startsAt  DateTime?
+  endsAt    DateTime?
+  active    Boolean   @default(true)
+  note      String?
+  createdAt DateTime  @default(now())
+
+  @@index([active, code])
+}
+
 model VisitorLog {
   id        String   @id @default(cuid())
   ip        String

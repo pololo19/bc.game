@@ -55,13 +55,20 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(timeout)
   }, [])
 
-  // Log each visited page (IP + geolocation) for the admin visitor log.
+  // First visit only (guests included). Later route changes are not logged.
   useEffect(() => {
-    if (!pathname || pathname.startsWith('/admin')) return
+    if (!pathname || pathname.startsWith('/admin') || pathname.startsWith('/api')) return
+    try {
+      if (sessionStorage.getItem('bc:visit-logged') === '1') return
+      sessionStorage.setItem('bc:visit-logged', '1')
+    } catch {
+      /* storage blocked — server still dedupes by IP */
+    }
+    const body = JSON.stringify({ path: pathname })
     void fetch('/api/visit', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ path: pathname }),
+      body,
       keepalive: true,
     }).catch(() => {
       /* non-blocking */

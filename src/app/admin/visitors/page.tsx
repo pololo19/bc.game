@@ -47,7 +47,7 @@ export default function AdminVisitorsPage() {
             <h1 className="text-xl font-extrabold text-white sm:text-2xl">Visitor Logs</h1>
           </div>
           <p className="mt-1 text-xs text-[#98A7B5]">
-            IP address and geolocated physical location recorded on each site visit.
+            One row per visitor, recorded on their first visit, newest first. Guests included.
           </p>
         </div>
 
@@ -96,8 +96,8 @@ export default function AdminVisitorsPage() {
                 <th className="px-4 py-3">Time</th>
                 <th className="px-4 py-3">IP Address</th>
                 <th className="px-4 py-3">Location</th>
-                <th className="px-4 py-3">User</th>
-                <th className="px-4 py-3">Page</th>
+                <th className="px-4 py-3">Account</th>
+                <th className="px-4 py-3">Landing page</th>
               </tr>
             </thead>
             <tbody>
@@ -126,7 +126,7 @@ export default function AdminVisitorsPage() {
                     </span>
                   </td>
                   <td className="whitespace-nowrap px-4 py-3 text-xs font-semibold text-[#7ce6ff]">
-                    {row.username ?? <span className="font-normal text-[#64748b]">Guest</span>}
+                    {row.username ?? <span className="font-normal text-[#94a3b8]">Guest (not signed in)</span>}
                   </td>
                   <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-[#98A7B5]">
                     {row.path}

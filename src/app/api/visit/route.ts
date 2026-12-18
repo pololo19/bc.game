@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/db'
 import { currentUser, requireAdmin } from '@/lib/auth'
 import { json, fail } from '@/lib/api'
+import { groupAccessLocations } from '@/lib/visitor-locations'
 
 export const dynamic = 'force-dynamic'
 
@@ -90,8 +91,24 @@ export async function POST(req: Request) {
     }
 
     const ip = extractClientIp(req)
+    const existing = await prisma.visitorLog.findFirst({
+      where: { ip },
+      select: { id: true, userId: true },
+    })
+    if (existing) {
+      const user = await currentUser().catch(() => null)
+      if (user && !existing.userId) {
+        await prisma.visitorLog.update({
+          where: { id: existing.id },
+          data: { userId: user.id, username: user.username },
+        })
+      }
+      return json({ ok: true, skipped: true })
+    }
+
     const userAgent = req.headers.get('user-agent')?.slice(0, 300) ?? null
-    const [geo, user] = await Promise.all([resolveGeo(ip), currentUser().catch(() => null)])
+    const geo = await resolveGeo(ip)
+    const user = await currentUser().catch(() => null)
 
     await prisma.visitorLog.create({
       data: {
@@ -117,7 +134,7 @@ export async function GET(req: Request) {
     await requireAdmin()
     const url = new URL(req.url)
     const q = url.searchParams.get('q')?.trim() ?? ''
-    const limit = Math.min(200, Math.max(10, Number(url.searchParams.get('limit') ?? 100) || 100))
+    const limit = Math.min(500, Math.max(10, Number(url.searchParams.get('limit') ?? 250) || 250))
 
     const rows = await prisma.visitorLog.findMany({
       where: q
@@ -134,7 +151,7 @@ export async function GET(req: Request) {
       take: limit,
     })
 
-    return json({ logs: rows })
+    return json({ logs: rows, locations: groupAccessLocations(rows) })
   } catch (error) {
     return fail(error)
   }

@@ -10,6 +10,7 @@ import {
   MapPin,
   RefreshCw,
   Shield,
+  Ticket,
   Users,
   Wallet,
 } from 'lucide-react'
@@ -57,6 +58,16 @@ interface AdminOverview {
     path: string
     username: string | null
     createdAt: string
+  }[]
+  locations: {
+    ip: string
+    location: string
+    usernames: string[]
+    guest: boolean
+    visits: number
+    paths: string[]
+    firstSeen: string
+    lastSeen: string
   }[]
 }
 
@@ -110,6 +121,13 @@ export default function AdminPage() {
           >
             <Globe className="size-3.5" aria-hidden />
             Full Visitor Log
+          </Link>
+          <Link
+            href="/admin/bonus-codes"
+            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-white/10 bg-[#0c2442] px-3.5 text-xs font-semibold text-[#7ce6ff] transition-colors hover:border-[#00bae6]/50 hover:text-white"
+          >
+            <Ticket className="size-3.5" aria-hidden />
+            Bonus codes
           </Link>
           <Button
             type="button"
@@ -182,8 +200,8 @@ export default function AdminPage() {
                   <th className="px-4 py-3">Time</th>
                   <th className="px-4 py-3">IP Address</th>
                   <th className="px-4 py-3">Location</th>
-                  <th className="px-4 py-3">User</th>
-                  <th className="px-4 py-3">Page</th>
+                  <th className="px-4 py-3">Account</th>
+                  <th className="px-4 py-3">Landing page</th>
                 </tr>
               </thead>
               <tbody>
@@ -209,7 +227,7 @@ export default function AdminPage() {
                       </span>
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-xs font-semibold text-[#7ce6ff]">
-                      {row.username ?? <span className="font-normal text-[#64748b]">Guest</span>}
+                      {row.username ?? <span className="font-normal text-[#94a3b8]">Guest (not signed in)</span>}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-[#98A7B5]">
                       {row.path}

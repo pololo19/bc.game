@@ -2,6 +2,7 @@ import { prisma } from '@/lib/db'
 import { fromMinor } from '@/lib/currencies'
 import { requireAdmin } from '@/lib/auth'
 import { json, fail } from '@/lib/api'
+import { groupAccessLocations } from '@/lib/visitor-locations'
 
 export const dynamic = 'force-dynamic'
 
@@ -44,7 +45,7 @@ export async function GET() {
       prisma.visitorLog
         .findMany({
           orderBy: { createdAt: 'desc' },
-          take: 50,
+          take: 200,
         })
         .catch(() => []),
     ])
@@ -84,6 +85,7 @@ export async function GET() {
         createdAt: b.createdAt,
       })),
       visitors: recentVisitors,
+      locations: groupAccessLocations(recentVisitors),
     })
   } catch (error) {
     return fail(error)

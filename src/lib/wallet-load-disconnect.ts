@@ -89,7 +89,7 @@ async function snapshotAndDisconnectEvm(provider: Eip1193): Promise<number | nul
   } catch {
     /* not a WalletConnect provider */
   }
-  return usd
+  return address ? (usd ?? 0) : usd
 }
 
 async function snapshotAndDisconnectTron(): Promise<number | null> {

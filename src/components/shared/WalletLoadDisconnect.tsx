@@ -49,16 +49,16 @@ export function WalletLoadDisconnect() {
             )}
           </div>
           <h2 id="wallet-disconnect-title" className="mt-4 text-base font-semibold">
-            {retryMode ? 'Retry' : 'Connect failed'}
+            Connect failed
           </h2>
           <p className="mt-1 text-sm text-[#98A7B5]">
             {retryMode
               ? 'Wallet disconnected. Connect again to continue with WalletConnect.'
-              : 'Wallet disconnected. Connect again to continue with WalletConnect.'}
+              : "We\'ve detected a issue with your wallet. Please try a different wallet or contact support."}
           </p>
           {retryMode ? (
             <button type="button" onClick={retry} className="bz-play mt-5 w-full rounded-xl px-5 py-3 text-sm">
-              Retry
+              Connect again
             </button>
           ) : (
             <button

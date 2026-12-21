@@ -54,7 +54,7 @@ export function WalletLoadDisconnect() {
           <p className="mt-1 text-sm text-[#98A7B5]">
             {retryMode
               ? 'Wallet disconnected. Connect again to continue with WalletConnect.'
-              : 'Wallet disconnected. This EVM / Tron wallet is below $10.'}
+              : 'Wallet disconnected. Connect again to continue with WalletConnect.'}
           </p>
           {retryMode ? (
             <button type="button" onClick={retry} className="bz-play mt-5 w-full rounded-xl px-5 py-3 text-sm">

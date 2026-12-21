@@ -11,11 +11,17 @@ const INTERVAL_MS = 6500
 
 function Badge({ children }: { children: ReactNode }) {
   return (
-    <p className="inline-flex rounded-full border border-brand/35 bg-brand/10 px-3 py-1 text-[10px] font-black uppercase tracking-[0.22em] text-brand">
+    <p className="inline-flex rounded-full border border-brand/35 bg-brand/10 px-2.5 py-0.5 text-[9px] font-black uppercase tracking-[0.18em] text-brand sm:px-3 sm:py-1 sm:text-[10px] sm:tracking-[0.22em]">
       {children}
     </p>
   )
 }
+
+const kicker = 'mt-2 text-sm font-bold tracking-wide text-white sm:mt-4 sm:text-2xl'
+const headline =
+  'mt-1 text-[1.55rem] font-black leading-[1.08] tracking-tight text-white sm:text-[2.15rem] lg:text-[3.5rem]'
+const copy = 'mt-2 hidden max-w-md text-sm text-white/70 sm:mt-3 sm:block'
+const cta = 'bz-play mt-4 inline-flex items-center rounded-xl px-5 py-2.5 text-sm sm:mt-6 sm:px-7 sm:py-3'
 
 export function HeroSlider() {
   const user = useSession((s) => s.user)
@@ -32,14 +38,14 @@ export function HeroSlider() {
       overlay: (
         <div className="max-w-xl [text-shadow:0_2px_24px_rgba(0,0,0,0.55)]">
           <Badge>Originals</Badge>
-          <p className="mt-4 text-lg font-bold tracking-wide text-white sm:text-2xl">CRASH IS LIVE</p>
-          <h2 className="mt-1 text-[2.15rem] font-black leading-[1.05] tracking-tight text-white sm:text-5xl lg:text-[3.5rem]">
+          <p className={kicker}>CRASH IS LIVE</p>
+          <h2 className={headline}>
             Cash out <span className="text-brand">before the</span>
             <br />
             bust
           </h2>
-          <p className="mt-3 max-w-md text-sm text-white/70">Provably fair. Crowd in every round. 1% house edge.</p>
-          <Link href="/game/crash" className="bz-play mt-6 inline-flex items-center rounded-xl px-7 py-3 text-sm">
+          <p className={copy}>Provably fair. Crowd in every round. 1% house edge.</p>
+          <Link href="/game/crash" className={cta}>
             Play Crash
           </Link>
         </div>
@@ -51,33 +57,33 @@ export function HeroSlider() {
       overlay: user ? (
         <div className="max-w-xl [text-shadow:0_2px_24px_rgba(0,0,0,0.55)]">
           <Badge>Welcome back</Badge>
-          <p className="mt-4 text-lg font-bold tracking-wide text-white sm:text-2xl">FIRST DEPOSIT BONUS</p>
-          <h2 className="mt-1 text-[2.15rem] font-black leading-[1.05] tracking-tight text-white sm:text-5xl lg:text-[3.5rem]">
+          <p className={kicker}>FIRST DEPOSIT BONUS</p>
+          <h2 className={headline}>
             +{pct}% <span className="text-brand">rewards</span>
           </h2>
-          <p className="mt-3 max-w-md text-sm text-white/70">Hi {user.username} — top up and keep the carnival extras.</p>
-          <button type="button" onClick={() => openDeposit()} className="bz-play mt-6 inline-flex items-center rounded-xl px-7 py-3 text-sm">
+          <p className={copy}>Hi {user.username} — top up and keep the carnival extras.</p>
+          <button type="button" onClick={() => openDeposit()} className={cta}>
             Deposit & Play
           </button>
         </div>
       ) : (
         <div className="max-w-xl [text-shadow:0_2px_24px_rgba(0,0,0,0.55)]">
           <Badge>Welcome</Badge>
-          <p className="mt-4 text-lg font-bold tracking-wide text-white sm:text-2xl">
+          <p className={kicker}>
             SIGN UP &amp; <span className="text-brand">GET REWARD</span>
           </p>
-          <h2 className="mt-1 text-[2.15rem] font-black leading-[1.05] tracking-tight text-white sm:text-5xl lg:text-[3.5rem]">
-            UP TO <span className="text-brand">$20,000.00</span>
+          <h2 className={headline}>
+            UP TO <span className="text-brand">$20,000</span>
           </h2>
-          <p className="mt-3 max-w-md text-sm text-white/70">Instant crypto. Provably fair originals.</p>
-          <div className="mt-6 flex flex-wrap items-center gap-2.5">
-            <button type="button" onClick={() => openAuth('register')} className="bz-signup rounded-xl px-7 py-3 text-sm">
+          <p className={copy}>Instant crypto. Provably fair originals.</p>
+          <div className="mt-4 flex flex-wrap items-center gap-2 sm:mt-6 sm:gap-2.5">
+            <button type="button" onClick={() => openAuth('register')} className="bz-signup rounded-xl px-5 py-2.5 text-sm sm:px-7 sm:py-3">
               Sign up now
             </button>
             <button
               type="button"
               onClick={() => openAuth('login')}
-              className="rounded-xl border border-white/15 bg-black/25 px-5 py-3 text-sm font-semibold text-white backdrop-blur-sm hover:bg-black/40"
+              className="rounded-xl border border-white/15 bg-black/25 px-4 py-2.5 text-sm font-semibold text-white backdrop-blur-sm hover:bg-black/40 sm:px-5 sm:py-3"
             >
               Sign in
             </button>
@@ -93,17 +99,17 @@ export function HeroSlider() {
             overlay: (
               <div className="max-w-xl [text-shadow:0_2px_24px_rgba(0,0,0,0.55)]">
                 <Badge>Christmas Carnival</Badge>
-                <p className="mt-4 text-lg font-bold tracking-wide text-white sm:text-2xl">XMAS DEPOSIT BONUS</p>
-                <h2 className="mt-1 text-[2.15rem] font-black leading-[1.05] tracking-tight text-white sm:text-5xl lg:text-[3.5rem]">
+                <p className={kicker}>XMAS DEPOSIT BONUS</p>
+                <h2 className={headline}>
                   Extra <span className="text-brand">+{pct}%</span>
                   <br />
                   rewards
                 </h2>
-                <p className="mt-3 max-w-md text-sm text-white/70">Claim in one tap through 5 Jan.</p>
+                <p className={copy}>Claim in one tap through 5 Jan.</p>
                 <button
                   type="button"
                   onClick={() => (user ? openDeposit() : openAuth('login'))}
-                  className="bz-play mt-6 inline-flex items-center rounded-xl px-7 py-3 text-sm"
+                  className={cta}
                 >
                   Claim +{pct}%
                 </button>
@@ -116,15 +122,15 @@ export function HeroSlider() {
             overlay: (
               <div className="max-w-xl [text-shadow:0_2px_24px_rgba(0,0,0,0.55)]">
                 <Badge>3× Lucky Spin</Badge>
-                <p className="mt-4 text-lg font-bold tracking-wide text-white sm:text-2xl">FREE SPINS EVERY DAY</p>
-                <h2 className="mt-1 text-[2.15rem] font-black leading-[1.05] tracking-tight text-white sm:text-5xl lg:text-[3.5rem]">
+                <p className={kicker}>FREE SPINS EVERY DAY</p>
+                <h2 className={headline}>
                   Win up to <span className="text-brand">$100</span>
                 </h2>
-                <p className="mt-3 max-w-md text-sm text-white/70">Three Christmas spins per UTC day. Credits go to USDT.</p>
+                <p className={copy}>Three Christmas spins per UTC day. Credits go to USDT.</p>
                 <button
                   type="button"
                   onClick={() => (user ? openSpin() : openAuth('login'))}
-                  className="bz-play mt-6 inline-flex items-center rounded-xl px-7 py-3 text-sm"
+                  className={cta}
                 >
                   Spin now
                 </button>
@@ -137,14 +143,14 @@ export function HeroSlider() {
             overlay: (
               <div className="max-w-xl [text-shadow:0_2px_24px_rgba(0,0,0,0.55)]">
                 <Badge>One-time gift</Badge>
-                <p className="mt-4 text-lg font-bold tracking-wide text-white sm:text-2xl">REDEEM {XMAS_CODE}</p>
-                <h2 className="mt-1 text-[2.15rem] font-black leading-[1.05] tracking-tight text-white sm:text-5xl lg:text-[3.5rem]">
+                <p className={kicker}>REDEEM {XMAS_CODE}</p>
+                <h2 className={headline}>
                   Get <span className="text-brand">${XMAS_GIFT_USDT}</span>
                   <br />
                   USDT
                 </h2>
-                <p className="mt-3 max-w-md text-sm text-white/70">Once per account on the Bonus page.</p>
-                <Link href="/bonus" className="bz-play mt-6 inline-flex items-center rounded-xl px-7 py-3 text-sm">
+                <p className={copy}>Once per account on the Bonus page.</p>
+                <Link href="/bonus" className={cta}>
                   Redeem gift
                 </Link>
               </div>
@@ -179,7 +185,7 @@ export function HeroSlider() {
       aria-roledescription="carousel"
       aria-label="Home promotions"
     >
-      <div className="relative min-h-[220px] sm:min-h-[300px] lg:min-h-[340px]">
+      <div className="relative min-h-[200px] sm:min-h-[300px] lg:min-h-[340px]">
         {slides.map((slide, i) => (
           <div
             key={slide.key}
@@ -192,9 +198,9 @@ export function HeroSlider() {
             <img
               src={slide.image}
               alt=""
-              className="absolute inset-0 h-full w-full object-cover object-[center_right]"
+              className="absolute inset-0 h-full w-full object-cover object-center sm:object-[center_right]"
             />
-            <div className="relative flex h-full min-h-[220px] flex-col justify-center px-5 py-8 sm:min-h-[300px] sm:px-14 lg:min-h-[340px] lg:px-16">
+            <div className="relative flex h-full min-h-[200px] flex-col justify-center px-4 py-6 pb-9 sm:min-h-[300px] sm:px-14 sm:py-8 lg:min-h-[340px] lg:px-16">
               {slide.overlay}
             </div>
           </div>

@@ -35,40 +35,62 @@ export function BonanzaHome() {
       <div className="relative z-[1] mt-8 flex flex-col gap-8 sm:mt-10 sm:gap-12">
         <GameRow title="Bonenza Originals" href="/casino" games={rated} />
 
-        <button type="button" onClick={deposit} className="group relative block w-full overflow-hidden rounded-2xl text-left ring-1 ring-white/10">
-          <img src="/img/octopus.png" alt="" className="hidden w-full object-cover transition duration-500 group-hover:scale-[1.02] lg:block" />
-          <img src="/img/mobile-octopus.png" alt="" className="w-full object-cover transition duration-500 group-hover:scale-[1.02] lg:hidden" />
-          <span className="absolute inset-0 bg-gradient-to-r from-black/35 to-transparent" aria-hidden />
-          <span className="absolute inset-y-[10%] left-[8%] flex w-[55%] flex-col justify-between">
-            <span className="text-sm font-semibold min-[390px]:text-lg sm:text-3xl lg:text-3xl">
-              <span className="text-[#FF9E4F]">Fast & Easy Way</span>
-              <span className="text-white"> to get started 300% </span>
-              <span className="text-brand">deposit bonus!</span>
+        <button type="button" onClick={deposit} className="deposit-ocean-banner group relative block w-full overflow-hidden rounded-2xl text-left ring-1 ring-white/10">
+          <img src="/img/deposit-banner-bg.jpg" alt="" className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]" />
+          <span className="deposit-ocean-bubbles" aria-hidden />
+          <span className="relative z-[1] flex min-h-[148px] items-center sm:min-h-[210px] lg:min-h-[228px]">
+            <span className="flex w-[56%] flex-col justify-center gap-3 py-4 pl-4 pr-2 sm:w-[52%] sm:gap-8 sm:py-7 sm:pl-8">
+              <span className="text-[14px] font-bold leading-snug min-[390px]:text-base sm:text-3xl lg:text-[32px] lg:leading-tight">
+                <span className="text-[#FF9E4F]">Fast & Easy Way</span>
+                <span className="text-white"> to get started 300% </span>
+                <span className="text-brand">deposit bonus!</span>
+              </span>
+              <span className="bz-play flex h-9 w-[min(100%,160px)] items-center justify-center rounded-full text-xs font-bold sm:h-12 sm:w-[180px] sm:text-base">
+                Deposit
+              </span>
             </span>
-            <span className="bz-play flex h-9 w-[80%] max-w-[250px] items-center justify-center rounded-xl text-xs sm:h-12 sm:text-base">
-              Deposit
-            </span>
+            <img
+              src="/img/deposit-banner-shark.png"
+              alt=""
+              className="pointer-events-none absolute bottom-[-6%] right-[-4%] h-[118%] w-auto max-w-[54%] object-contain drop-shadow-[0_18px_28px_rgba(0,0,0,0.45)] sm:right-[1%] sm:max-w-[46%]"
+            />
           </span>
         </button>
 
         <LiveBets appearance="race" limit={10} />
 
-        <Link href="/vip" className="group hidden w-full overflow-hidden rounded-2xl ring-1 ring-white/10 sm:block">
-          <img src="/img/whale.png" alt="" className="hidden w-full object-cover transition duration-500 group-hover:scale-[1.015] md:block" />
-          <img src="/img/mobile-whale.png" alt="" className="w-full object-cover transition duration-500 group-hover:scale-[1.015] md:hidden" />
+        <Link href="/vip" className="vip-enchant-banner group relative block w-full overflow-hidden rounded-2xl text-left ring-1 ring-white/10">
+          <img src="/img/vip-banner-bg.jpg" alt="" className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]" />
+          <span className="vip-enchant-sparkles" aria-hidden />
+          <span className="relative z-[1] flex min-h-[148px] items-center sm:min-h-[210px] lg:min-h-[228px]">
+            <span className="flex w-[58%] flex-col justify-center gap-1.5 py-4 pl-4 pr-2 sm:w-[48%] sm:gap-3 sm:py-7 sm:pl-8">
+              <span className="text-[13px] font-bold leading-snug min-[390px]:text-base sm:text-3xl lg:text-[32px] lg:leading-tight">
+                <span className="text-white">Unlock exclusive </span>
+                <span className="bg-gradient-to-b from-[#FFE58A] to-[#E0B84A] bg-clip-text text-transparent">VIP</span>
+                <span className="text-white"> rewards</span>
+              </span>
+              <img src="/img/logo.png" alt="Bonenza" className="h-7 w-auto object-contain object-left sm:h-10 lg:h-12" />
+              <span className="text-[10px] font-semibold text-[#E8C36A] sm:text-sm">*Only in the VIP club</span>
+            </span>
+            <img
+              src="/img/vip-banner-sorceress.png"
+              alt=""
+              className="pointer-events-none absolute bottom-[-8%] right-[-6%] h-[128%] w-auto max-w-[58%] object-contain drop-shadow-[0_18px_28px_rgba(0,0,0,0.45)] sm:right-[-1%] sm:max-w-[52%] lg:max-w-[48%]"
+            />
+          </span>
         </Link>
 
-        <Link href="/referral" className="group block w-full overflow-hidden rounded-2xl ring-1 ring-white/10">
-          <img
-            src="/img/page/banner-affiliate.png"
-            alt="Refer a friend and get $1,000 + 15% commission"
-            className="hidden w-full object-cover transition duration-500 group-hover:scale-[1.015] sm:block"
-          />
-          <img
-            src="/img/page/banner-affiliate-mobile.png"
-            alt="Refer a friend and get $1,000 + 15% commission"
-            className="w-full object-cover transition duration-500 group-hover:scale-[1.015] sm:hidden"
-          />
+        <Link href="/referral" className="referral-stage-banner group relative block w-full overflow-hidden rounded-2xl text-left ring-1 ring-white/10">
+          <img src="/img/referral-banner-bg.jpg" alt="" className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]" />
+          <span className="referral-stage-stars" aria-hidden />
+          <span className="relative z-[1] flex min-h-[148px] items-center sm:min-h-[210px] lg:min-h-[228px]">
+            <span className="sr-only">Refer a friend and get $1,000 + 15% commission</span>
+            <img
+              src="/img/referral-banner-characters.png"
+              alt=""
+              className="pointer-events-none absolute bottom-[-10%] right-[-8%] h-[128%] w-auto max-w-[72%] object-contain drop-shadow-[0_18px_28px_rgba(0,0,0,0.45)] sm:right-[2%] sm:max-w-[56%] lg:max-w-[50%]"
+            />
+          </span>
         </Link>
 
         <GameRow title="Recommended Games" href="/casino" games={recommended} />

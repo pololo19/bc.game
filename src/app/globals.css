@@ -1065,6 +1065,49 @@ body {
   background: linear-gradient(105deg, transparent 42%, rgba(255, 244, 196, 0.22) 50%, transparent 58%);
   animation: xmas-sheen 5s ease-in-out infinite;
 }
+.deposit-ocean-banner {
+  background: #07101f;
+}
+.vip-enchant-banner {
+  background: #0a1224;
+}
+.referral-stage-banner {
+  background: #06101f;
+}
+.vip-enchant-sparkles {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background:
+    radial-gradient(circle at 12% 22%, rgba(255, 236, 170, 0.85) 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 22% 58%, rgba(255, 236, 170, 0.55) 0 1px, transparent 2px),
+    radial-gradient(circle at 8% 72%, rgba(255, 220, 140, 0.7) 0 2px, transparent 3px),
+    radial-gradient(circle at 28% 18%, rgba(255, 255, 255, 0.55) 0 1px, transparent 2px),
+    radial-gradient(circle at 18% 40%, rgba(255, 236, 170, 0.35) 0 3px, transparent 5px);
+}
+.referral-stage-stars {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background:
+    radial-gradient(circle at 8% 24%, rgba(180, 210, 255, 0.55) 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 16% 62%, rgba(180, 210, 255, 0.35) 0 1px, transparent 2px),
+    radial-gradient(circle at 24% 18%, rgba(255, 255, 255, 0.4) 0 1px, transparent 2px),
+    radial-gradient(circle at 6% 78%, rgba(160, 200, 255, 0.28) 0 2px, transparent 3px);
+}
+.deposit-ocean-bubbles {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background:
+    radial-gradient(circle at 8% 18%, rgba(180, 230, 255, 0.28) 0 7px, transparent 8px),
+    radial-gradient(circle at 14% 28%, rgba(180, 230, 255, 0.18) 0 14px, transparent 16px),
+    radial-gradient(circle at 6% 42%, rgba(180, 230, 255, 0.16) 0 5px, transparent 6px),
+    radial-gradient(circle at 18% 12%, rgba(180, 230, 255, 0.12) 0 4px, transparent 5px);
+}
 .xmas-modal {
   background:
     linear-gradient(180deg, rgba(6, 18, 12, 0.18) 0%, rgba(6, 18, 12, 0.08) 42%, rgba(6, 18, 12, 0.22) 100%),

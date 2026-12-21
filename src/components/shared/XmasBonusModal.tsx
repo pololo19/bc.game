@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type MouseEvent, type PointerEvent } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { Volume2, VolumeX, X } from 'lucide-react'
@@ -8,10 +8,12 @@ import { useSession } from '@/store/session'
 import {
   initXmasAudio,
   isXmasAudioMuted,
+  isXmasMusicPlaying,
   playXmasSfx,
   setXmasAudioMuted,
   startXmasMusic,
   stopXmasMusic,
+  subscribeXmasAudio,
   unlockXmasAudio,
 } from '@/lib/xmas-audio'
 import {
@@ -22,11 +24,10 @@ import {
   isXmas,
 } from '@/lib/xmas'
 
-const STORAGE_KEY = 'bc:xmas-modal-2026'
-
 export function XmasBonusModal() {
   const [open, setOpen] = useState(false)
   const [muted, setMuted] = useState(false)
+  const [playing, setPlaying] = useState(false)
   const [needsGesture, setNeedsGesture] = useState(false)
   const pathname = usePathname()
   const router = useRouter()
@@ -38,19 +39,21 @@ export function XmasBonusModal() {
   useEffect(() => {
     if (!isXmas()) return
     if (pathname?.startsWith('/admin')) return
-    try {
-      if (sessionStorage.getItem(STORAGE_KEY) === '1') return
-    } catch {
-      /* still show once this mount */
-    }
     const timer = window.setTimeout(() => setOpen(true), 900)
     return () => window.clearTimeout(timer)
-  }, [pathname])
+    // Once per full page load / refresh — not on client-side route changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   useEffect(() => {
     if (!open) return
     initXmasAudio()
     setMuted(isXmasAudioMuted())
+    setPlaying(isXmasMusicPlaying())
+    const unsub = subscribeXmasAudio(() => {
+      setMuted(isXmasAudioMuted())
+      setPlaying(isXmasMusicPlaying())
+    })
     playXmasSfx('whoosh')
     window.setTimeout(() => playXmasSfx('open'), 180)
     void startXmasMusic().then((ok) => {
@@ -63,6 +66,7 @@ export function XmasBonusModal() {
     const previous = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     return () => {
+      unsub()
       document.removeEventListener('keydown', onKey)
       document.body.style.overflow = previous
       stopXmasMusic()
@@ -72,11 +76,6 @@ export function XmasBonusModal() {
   function dismiss() {
     stopXmasMusic()
     setOpen(false)
-    try {
-      sessionStorage.setItem(STORAGE_KEY, '1')
-    } catch {
-      /* ignore */
-    }
   }
 
   function close() {
@@ -111,16 +110,20 @@ export function XmasBonusModal() {
     }, 160)
   }
 
-  function toggleMute() {
-    const next = !muted
-    setXmasAudioMuted(next)
-    setMuted(next)
+  function toggleMute(event: MouseEvent | PointerEvent) {
+    event.preventDefault()
+    event.stopPropagation()
+    const shouldMute = isXmasMusicPlaying() && !isXmasAudioMuted()
+    setXmasAudioMuted(shouldMute)
+    setMuted(shouldMute)
+    setPlaying(!shouldMute)
     setNeedsGesture(false)
-    if (!next) playXmasSfx('sparkle')
+    if (!shouldMute) playXmasSfx('sparkle')
   }
 
-  function onCardPointer() {
-    if (!needsGesture) return
+  function onCardPointer(event: PointerEvent) {
+    if ((event.target as HTMLElement | null)?.closest('button, a')) return
+    if (!needsGesture || muted) return
     setNeedsGesture(false)
     unlockXmasAudio()
   }
@@ -137,7 +140,7 @@ export function XmasBonusModal() {
         role="dialog"
         aria-modal="true"
         aria-labelledby="xmas-bonus-title"
-        className="xmas-modal relative w-full max-w-[460px] overflow-hidden rounded-[32px] text-white"
+        className="xmas-modal relative w-full max-w-[460px] overflow-hidden rounded-[24px] text-white sm:rounded-[32px]"
         onPointerDown={onCardPointer}
       >
         <div className="xmas-modal-snow" aria-hidden>
@@ -146,24 +149,28 @@ export function XmasBonusModal() {
           ))}
         </div>
 
-        <div className="relative z-[2] px-5 pb-7 pt-4 sm:px-7">
-          <div className="flex items-center gap-2">
+        <div className="relative z-[2] px-3.5 pb-5 pt-3 sm:px-7 sm:pb-7 sm:pt-4">
+          <div className="flex items-center gap-1.5 sm:gap-2">
             <button
               type="button"
-              onClick={toggleMute}
-              aria-label={muted ? 'Unmute Christmas music' : 'Mute Christmas music'}
-              className="xmas-modal-icon grid size-10 shrink-0 place-items-center rounded-full"
+              onPointerDown={toggleMute}
+              onClick={(event) => {
+                event.preventDefault()
+                event.stopPropagation()
+              }}
+              aria-label={playing && !muted ? 'Mute Christmas music' : 'Unmute Christmas music'}
+              className="xmas-modal-icon grid size-9 shrink-0 place-items-center rounded-full sm:size-10"
             >
-              {muted ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
+              {playing && !muted ? <Volume2 className="size-4" /> : <VolumeX className="size-4" />}
             </button>
-            <p className="xmas-modal-chip mx-auto inline-flex h-10 items-center rounded-full px-4 text-[11px] font-bold uppercase tracking-[0.18em]">
+            <p className="xmas-modal-chip mx-auto inline-flex h-9 max-w-[58%] items-center truncate rounded-full px-2.5 text-[9px] font-bold uppercase tracking-[0.14em] sm:h-10 sm:max-w-none sm:px-4 sm:text-[11px] sm:tracking-[0.18em]">
               🎄 Limited · 18 Dec – 5 Jan
             </p>
             <button
               type="button"
               onClick={close}
               aria-label="Close Christmas bonus"
-              className="xmas-modal-icon grid size-10 shrink-0 place-items-center rounded-full text-white/85 hover:text-white"
+              className="xmas-modal-icon grid size-9 shrink-0 place-items-center rounded-full text-white/85 hover:text-white sm:size-10"
             >
               <X className="size-4" />
             </button>
@@ -172,13 +179,13 @@ export function XmasBonusModal() {
           <img
             src="/img/xmas-modal-gift.png"
             alt=""
-            className="mx-auto mt-3 h-[148px] w-auto object-contain drop-shadow-[0_18px_30px_rgba(0,0,0,0.45)] sm:h-[168px]"
+            className="mx-auto mt-2 h-[110px] w-auto object-contain drop-shadow-[0_18px_30px_rgba(0,0,0,0.45)] sm:mt-3 sm:h-[168px]"
           />
 
-          <h2 id="xmas-bonus-title" className="mt-1 text-center text-[30px] font-black leading-none tracking-tight sm:text-[34px]">
+          <h2 id="xmas-bonus-title" className="mt-1 text-center text-[24px] font-black leading-none tracking-tight sm:text-[34px]">
             Christmas Carnival
           </h2>
-          <p className="mx-auto mt-3 max-w-[340px] text-center text-[14px] leading-relaxed text-white/70">
+          <p className="mx-auto mt-2 max-w-[340px] text-center text-[13px] leading-relaxed text-white/70 sm:mt-3 sm:text-[14px]">
             Welcome gift, extra deposit match, and daily free spins — claim before the carnival ends.
           </p>
           {needsGesture && !muted && (
@@ -187,30 +194,25 @@ export function XmasBonusModal() {
             </p>
           )}
 
-          <div className="mt-5 grid grid-cols-3 gap-2.5">
-            <button type="button" onClick={deposit} className="xmas-modal-gold rounded-2xl px-2 py-3.5 text-center transition hover:brightness-110">
-              <span className="block text-[10px] font-black uppercase tracking-[0.16em] opacity-80">Deposit</span>
-              <span className="mt-1 block text-[22px] font-black leading-none">+{pct}%</span>
+          <div className="mt-4 grid grid-cols-3 gap-1.5 sm:mt-5 sm:gap-2.5">
+            <button type="button" onClick={deposit} className="xmas-modal-gold rounded-2xl px-1.5 py-2.5 text-center transition hover:brightness-110 sm:px-2 sm:py-3.5">
+              <span className="block text-[9px] font-black uppercase tracking-[0.14em] opacity-80 sm:text-[10px] sm:tracking-[0.16em]">Deposit</span>
+              <span className="mt-1 block text-lg font-black leading-none sm:text-[22px]">+{pct}%</span>
             </button>
-            <button type="button" onClick={spins} className="xmas-modal-mid rounded-2xl px-2 py-3.5 text-center transition hover:bg-white/[0.06]">
-              <span className="block text-[10px] font-black uppercase tracking-[0.16em] text-[#e8c36a]">Spins</span>
-              <span className="mt-1 block text-[22px] font-black leading-none">{spinsPerDay}/day</span>
+            <button type="button" onClick={spins} className="xmas-modal-mid rounded-2xl px-1.5 py-2.5 text-center transition hover:bg-white/[0.06] sm:px-2 sm:py-3.5">
+              <span className="block text-[9px] font-black uppercase tracking-[0.14em] text-[#e8c36a] sm:text-[10px] sm:tracking-[0.16em]">Spins</span>
+              <span className="mt-1 block text-lg font-black leading-none sm:text-[22px]">{spinsPerDay}/day</span>
             </button>
             <Link
               href="/bonus"
               onClick={() => {
                 playXmasSfx('sparkle')
                 stopXmasMusic()
-                try {
-                  sessionStorage.setItem(STORAGE_KEY, '1')
-                } catch {
-                  /* ignore */
-                }
               }}
-              className="xmas-modal-green rounded-2xl px-2 py-3.5 text-center transition hover:brightness-110"
+              className="xmas-modal-green rounded-2xl px-1.5 py-2.5 text-center transition hover:brightness-110 sm:px-2 sm:py-3.5"
             >
-              <span className="block text-[10px] font-black uppercase tracking-[0.16em] text-[#bbf7d0]">Code</span>
-              <span className="mt-1 block text-[15px] font-black leading-none">{XMAS_CODE}</span>
+              <span className="block text-[9px] font-black uppercase tracking-[0.14em] text-[#bbf7d0] sm:text-[10px] sm:tracking-[0.16em]">Code</span>
+              <span className="mt-1 block text-[13px] font-black leading-none sm:text-[15px]">{XMAS_CODE}</span>
             </Link>
           </div>
 
@@ -222,7 +224,7 @@ export function XmasBonusModal() {
           <button
             type="button"
             onClick={claim}
-            className="xmas-modal-cta xmas-sheen mt-4 h-[52px] w-full rounded-full text-[16px] font-black tracking-wide"
+            className="xmas-modal-cta xmas-sheen mt-4 h-11 w-full rounded-full text-[15px] font-black tracking-wide sm:h-[52px] sm:text-[16px]"
           >
             Claim ${XMAS_GIFT_USDT} Christmas bonus
           </button>

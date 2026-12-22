@@ -17,6 +17,7 @@ import { WalletConnectBalanceGuard } from '@/components/shared/WalletConnectBala
 import { XmasBonusModal } from '@/components/shared/XmasBonusModal'
 import { captureReferralFromUrl } from '@/lib/referral-client'
 import { XmasTicker } from '@/components/shared/XmasPromo'
+import { isXmas } from '@/lib/xmas'
 import { restoreCurrency, useSession } from '@/store/session'
 
 const STARTUP_TIMEOUT_MS = 4_000
@@ -114,31 +115,33 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </>
       )}
-      <div className={`bz-app flex h-dvh overflow-hidden ${showSplash ? 'bonenza-starting invisible' : ''}`}>
+      <div className={`bz-app flex h-dvh flex-col overflow-hidden ${isXmas() ? 'has-promo' : ''} ${showSplash ? 'bonenza-starting invisible' : ''}`}>
         <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-brand focus:p-3 focus:text-[#06110a]">Skip to content</a>
-        <Sidebar
-          open={menuOpen}
-          onClose={() => setMenuOpen(false)}
-          collapsed={collapsed}
-          onToggleCollapse={toggleCollapsed}
-        />
+        <XmasTicker />
+        <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
+          <Sidebar
+            open={menuOpen}
+            onClose={() => setMenuOpen(false)}
+            collapsed={collapsed}
+            onToggleCollapse={toggleCollapsed}
+          />
 
-        <div className="relative z-[1] flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
-          <div className="sticky top-0 z-20 shrink-0">
-            <TopBar
-              onMenu={() => setMenuOpen(true)}
-              onToggleChat={toggleChat}
-              chatOpen={chatOpen}
-            />
-            <XmasTicker />
+          <div className="relative z-[1] flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
+            <div className="sticky top-0 z-20 shrink-0">
+              <TopBar
+                onMenu={() => setMenuOpen(true)}
+                onToggleChat={toggleChat}
+                chatOpen={chatOpen}
+              />
+            </div>
+            <main id="main-content" className="min-w-0 flex-1 pb-20 lg:pb-0">
+              {children}
+              {showFooter && <Footer />}
+            </main>
           </div>
-          <main id="main-content" className="min-w-0 flex-1 pb-20 lg:pb-0">
-            {children}
-            {showFooter && <Footer />}
-          </main>
-        </div>
 
-        <ChatPanel open={chatOpen} onClose={toggleChat} />
+          <ChatPanel open={chatOpen} onClose={toggleChat} />
+        </div>
 
         <MobileNav onMenu={() => setMenuOpen(true)} onChat={toggleChat} chatOpen={chatOpen} />
         <WalletLoadDisconnect />

@@ -182,7 +182,7 @@ export function ChatPanel({ open, onClose }: { open: boolean; onClose: () => voi
   if (!open) return null
 
   return (
-    <aside className="fixed top-0 right-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-40 flex w-full flex-col border-l border-[#0C2442] bg-[#0E172A] shadow-[-9px_0_17px_rgba(0,0,0,0.25)] sm:w-[330px] lg:sticky lg:top-0 lg:z-0 lg:h-dvh">
+    <aside className="fixed top-[var(--promo-bar,0px)] right-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-40 flex w-full flex-col border-l border-[#0C2442] bg-[#0E172A] shadow-[-9px_0_17px_rgba(0,0,0,0.25)] sm:w-[330px] lg:sticky lg:top-0 lg:z-0 lg:h-full">
       <div className="flex h-header shrink-0 items-center justify-between border-b border-[#0C2442] px-5">
         <h2 className="text-[18px] font-semibold text-white">Chat</h2>
         <div className="flex gap-[13px]">

@@ -835,6 +835,7 @@ body {
 /* Bonenza shell — obsidian canvas + electric mint brand. */
 .bz-app {
   position: relative;
+  --promo-bar: 0px;
   background:
     radial-gradient(900px 420px at 12% -10%, rgba(36, 238, 137, 0.08), transparent 55%),
     radial-gradient(700px 380px at 92% 8%, rgba(91, 140, 255, 0.07), transparent 50%),
@@ -984,8 +985,12 @@ body {
   0% { transform: translateX(-70%); }
   100% { transform: translateX(70%); }
 }
+.bz-app.has-promo {
+  --promo-bar: 2.35rem;
+}
 .xmas-ticker {
   position: relative;
+  z-index: 50;
   display: block;
   width: 100%;
   min-width: 0;
@@ -1102,6 +1107,9 @@ body {
   border: 1px solid rgba(190, 242, 180, 0.35);
 }
 @media (min-width: 640px) {
+  .bz-app.has-promo {
+    --promo-bar: 2.5rem;
+  }
   .xmas-ticker {
     height: 2.5rem;
   }

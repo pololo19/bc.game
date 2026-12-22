@@ -86,12 +86,12 @@ export function Sidebar({ open, onClose, collapsed, onToggleCollapse }: Props) {
 
   return (
     <>
-      {open && <div className="fixed inset-0 z-30 bg-black/70 lg:hidden" onClick={onClose} aria-hidden />}
+      {open && <div className="fixed inset-x-0 bottom-0 top-[var(--promo-bar,0px)] z-30 bg-black/70 lg:hidden" onClick={onClose} aria-hidden />}
 
       <aside
         className={cn(
-          'fixed inset-y-0 left-0 z-40 flex w-[244px] shrink-0 flex-col border-r border-white/8 bg-[#12161c] transition-[width,transform] duration-200',
-          'lg:sticky lg:top-0 lg:z-30 lg:h-dvh lg:translate-x-0',
+          'fixed bottom-0 left-0 top-[var(--promo-bar,0px)] z-40 flex w-[244px] shrink-0 flex-col border-r border-white/8 bg-[#12161c] transition-[width,transform] duration-200',
+          'lg:sticky lg:top-0 lg:z-30 lg:h-full lg:translate-x-0',
           open ? 'translate-x-0' : 'invisible -translate-x-full lg:visible',
           collapsed && 'lg:w-[62px]',
         )}

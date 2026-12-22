@@ -124,12 +124,14 @@ export function AppShell({ children }: { children: ReactNode }) {
         />
 
         <div className="relative z-[1] flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
-          <TopBar
-            onMenu={() => setMenuOpen(true)}
-            onToggleChat={toggleChat}
-            chatOpen={chatOpen}
-          />
-          <XmasTicker />
+          <div className="sticky top-0 z-20 shrink-0">
+            <TopBar
+              onMenu={() => setMenuOpen(true)}
+              onToggleChat={toggleChat}
+              chatOpen={chatOpen}
+            />
+            <XmasTicker />
+          </div>
           <main id="main-content" className="min-w-0 flex-1 pb-20 lg:pb-0">
             {children}
             {showFooter && <Footer />}

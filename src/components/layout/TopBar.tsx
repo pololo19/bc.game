@@ -55,7 +55,7 @@ export function TopBar({ onMenu, onToggleChat, chatOpen }: Props) {
   const games = GAMES.filter((game) => game.name.toLowerCase().includes(query.trim().toLowerCase()))
 
   return (
-    <header className="sticky top-0 z-20 h-header shrink-0 border-b border-white/8 bg-[#0b0e11]/85 shadow-[0_9px_17px_rgba(0,0,0,0.35)] backdrop-blur-xl">
+    <header className="h-header shrink-0 border-b border-white/8 bg-[#0b0e11]/85 shadow-[0_9px_17px_rgba(0,0,0,0.35)] backdrop-blur-xl">
       <div className="mx-auto flex h-full w-full max-w-[1430px] items-center justify-between gap-3 px-3 sm:px-10">
         <div className="flex items-center gap-2 lg:hidden">
           <button

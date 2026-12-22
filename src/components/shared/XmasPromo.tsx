@@ -11,20 +11,43 @@ import {
   isXmas,
 } from '@/lib/xmas'
 
+function TickerSegment({ pct, spins }: { pct: number; spins: number }) {
+  return (
+    <span className="xmas-ticker-item">
+      <img src="/img/xmas-snowflake.png" alt="" className="xmas-ticker-flake" />
+      <img src="/img/xmas-gift-box.png" alt="" className="xmas-ticker-gift" />
+      <span className="xmas-ticker-title">Christmas Carnival</span>
+      <span className="xmas-ticker-rule" aria-hidden />
+      <span className="xmas-ticker-bonus">+{pct}% Deposit Bonus</span>
+      <span className="xmas-ticker-rule xmas-ticker-rule-lg" aria-hidden />
+      <span className="xmas-ticker-spins">{spins} Free Spins / Day</span>
+      <span className="xmas-ticker-code">
+        {XMAS_CODE}
+        <span>|</span>${XMAS_GIFT_USDT}
+      </span>
+      <span className="xmas-ticker-cta">Claim Bonus →</span>
+      <img src="/img/xmas-snowflake.png" alt="" className="xmas-ticker-flake xmas-ticker-flake-end" />
+    </span>
+  )
+}
+
 export function XmasTicker() {
   if (!isXmas()) return null
   const pct = depositBonusPct()
   const spins = dailySpinLimit()
-  const line = `🎄 Christmas Carnival  ·  +${pct}% deposit  ·  ${spins} free spins / day  ·  code ${XMAS_CODE} → $${XMAS_GIFT_USDT}  ·  Claim on Bonus`
+  const copies = [0, 1, 2, 3]
   return (
-    <Link
-      href="/bonus"
-      aria-label="Open Christmas Carnival bonuses"
-      className="xmas-ticker xmas-sheen relative z-[21] flex h-8 shrink-0 items-center overflow-hidden text-[11px] font-semibold tracking-wide sm:h-9 sm:text-[12px]"
-    >
-      <span className="xmas-ticker-track flex w-max items-center gap-10 whitespace-nowrap px-6">
-        <span>{line}</span>
-        <span aria-hidden>{line}</span>
+    <Link href="/bonus" aria-label="Open Christmas Carnival bonuses" className="xmas-ticker">
+      <img src="/img/xmas-ticker-bg.png" alt="" className="xmas-ticker-bg" />
+      <span className="xmas-ticker-mask">
+        <span className="xmas-ticker-track">
+          {copies.map((i) => (
+            <TickerSegment key={i} pct={pct} spins={spins} />
+          ))}
+          {copies.map((i) => (
+            <TickerSegment key={`dup-${i}`} pct={pct} spins={spins} />
+          ))}
+        </span>
       </span>
     </Link>
   )

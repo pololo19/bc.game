@@ -985,20 +985,185 @@ body {
   100% { transform: translateX(70%); }
 }
 .xmas-ticker {
-  background: linear-gradient(90deg, #07140f 0%, #12382a 32%, #2a2410 58%, #0d1f18 82%, #07140f 100%);
-  border-bottom: 1px solid rgba(232, 195, 106, 0.38);
+  position: relative;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  flex-shrink: 0;
+  height: 2.35rem;
+  overflow: hidden;
+  isolation: isolate;
   color: #f4e7c4;
-  box-shadow: inset 0 1px 0 rgba(232, 195, 106, 0.22);
+  background: linear-gradient(90deg, #07140f 0%, #0f3a28 45%, #163c22 50%, #0f3a28 55%, #07140f 100%);
 }
-.xmas-ticker::before {
-  content: '';
+.xmas-ticker-bg {
   position: absolute;
-  inset: 0 auto 0 0;
-  width: 3px;
-  background: linear-gradient(180deg, #f5d78a, #24ee89);
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  pointer-events: none;
+}
+.xmas-ticker-mask {
+  position: absolute;
+  z-index: 1;
+  inset: 0 12px;
+  overflow: hidden;
 }
 .xmas-ticker-track {
-  animation: xmas-marquee 22s linear infinite;
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-flow: row nowrap;
+  align-items: center;
+  height: 100%;
+  width: max-content;
+  animation: xmas-marquee 42s linear infinite;
+}
+.xmas-ticker-item {
+  display: flex;
+  flex: 0 0 auto;
+  flex-flow: row nowrap;
+  align-items: center;
+  height: 100%;
+  gap: 0.55rem;
+  padding: 0 1.1rem;
+  white-space: nowrap;
+}
+.xmas-ticker-item > * {
+  flex: 0 0 auto;
+}
+.xmas-ticker-gift {
+  display: block;
+  height: 1.2rem;
+  width: auto;
+  max-width: 1.5rem;
+  object-fit: contain;
+}
+.xmas-ticker-flake {
+  display: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  object-fit: contain;
+}
+.xmas-ticker-title,
+.xmas-ticker-bonus,
+.xmas-ticker-spins {
+  display: block;
+  white-space: nowrap;
+  line-height: 1;
+}
+.xmas-ticker-title {
+  font-size: 11px;
+  font-weight: 600;
+  color: #f3e4b8;
+}
+.xmas-ticker-bonus {
+  font-size: 11px;
+  font-weight: 800;
+  color: #e8c36a;
+}
+.xmas-ticker-spins {
+  display: none;
+  font-size: 12px;
+  font-weight: 500;
+  color: #efe6c8;
+}
+.xmas-ticker-rule {
+  display: none;
+  width: 1px;
+  height: 0.9rem;
+  background: rgba(232, 195, 106, 0.55);
+}
+.xmas-ticker-code {
+  display: none;
+  align-items: center;
+  gap: 0.35rem;
+  border: 1px solid rgba(232, 195, 106, 0.7);
+  background: rgba(10, 16, 12, 0.55);
+  border-radius: 4px;
+  padding: 0.15rem 0.5rem;
+  font-size: 10px;
+  font-weight: 700;
+  color: #f0d78a;
+}
+.xmas-ticker-cta {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 0.2rem 0.6rem;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  color: #ecfdf5;
+  background: linear-gradient(180deg, #1f9a5c 0%, #0d6a3c 100%);
+  border: 1px solid rgba(190, 242, 180, 0.35);
+}
+@media (min-width: 640px) {
+  .xmas-ticker {
+    height: 2.5rem;
+  }
+  .xmas-ticker-mask {
+    inset: 0 18px;
+  }
+  .xmas-ticker-item {
+    gap: 0.75rem;
+    padding: 0 1.35rem;
+  }
+  .xmas-ticker-gift {
+    height: 1.45rem;
+    max-width: 1.8rem;
+  }
+  .xmas-ticker-flake {
+    display: block;
+  }
+  .xmas-ticker-flake-end {
+    display: none;
+  }
+  .xmas-ticker-title {
+    font-size: 12px;
+  }
+  .xmas-ticker-bonus {
+    font-size: 13px;
+  }
+  .xmas-ticker-rule {
+    display: block;
+  }
+  .xmas-ticker-rule-lg {
+    display: none;
+  }
+  .xmas-ticker-code {
+    display: inline-flex;
+  }
+  .xmas-ticker-cta {
+    padding: 0.2rem 0.75rem;
+    font-size: 11px;
+  }
+}
+@media (min-width: 768px) {
+  .xmas-ticker-spins {
+    display: block;
+  }
+  .xmas-ticker-rule-lg {
+    display: block;
+  }
+}
+@media (min-width: 1024px) {
+  .xmas-ticker-flake-end {
+    display: block;
+  }
+}
+@media (max-width: 639px) {
+  .xmas-ticker-track {
+    animation-duration: 70s;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .xmas-ticker-track {
+    animation: none;
+  }
 }
 .xmas-chip {
   background:
